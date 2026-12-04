@@ -33,6 +33,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -119,18 +120,16 @@ public class FastArceuusLibraryPlugin extends Plugin
 	// Derived state for overlays
 	@Getter(AccessLevel.PACKAGE)
 	private boolean inLibrary;
-	@Getter(AccessLevel.PACKAGE)
-	private volatile int[] playerLegPath = new int[0];
+	private int[] playerLegPath = new int[0];
 	@Getter(AccessLevel.PACKAGE)
 	private volatile int[] bookcaseHitCounts = new int[0];
 	@Getter(AccessLevel.PACKAGE)
 	private volatile int[] searchedBookcases = new int[0];
-	private int hitCountsVersion = -1;
 	private int lastPlayerNode = -1;
 	private RouteService.Snapshot lastSnapshot;
 	private RouteService.Settings lastSettings;
 	private int lastTrackerVersion = -1;
-	private boolean dirty = true;
+	private volatile boolean dirty = true;
 
 	@Provides
 	FastArceuusLibraryConfig provideConfig(ConfigManager configManager)
@@ -173,7 +172,6 @@ public class FastArceuusLibraryPlugin extends Plugin
 		lastSnapshot = null;
 		lastSettings = null;
 		lastTrackerVersion = -1;
-		hitCountsVersion = -1;
 		playerLegPath = new int[0];
 		bookcaseHitCounts = new int[0];
 		searchedBookcases = new int[0];
@@ -302,43 +300,70 @@ public class FastArceuusLibraryPlugin extends Plugin
 			return;
 		}
 
-		checkSearchResult();
-		checkCustomerDialog();
-
 		RouteService.Settings settings = currentSettings();
 		if (!settings.equals(lastSettings))
 		{
 			lastSettings = settings;
 			dirty = true;
 		}
-		if (tracker.getVersion() != lastTrackerVersion)
-		{
-			lastTrackerVersion = tracker.getVersion();
-			dirty = true;
-		}
+		flush();
+	}
 
-		int node = nodeOf(loc);
-		if (dirty)
+	/**
+	 * Runs every client frame. Search results and dialogue are read here rather than once per game
+	 * tick, and any change goes to the planner straight away, so the next stop appears as soon as the
+	 * game shows the result instead of on the following tick.
+	 */
+	@Subscribe
+	public void onClientTick(ClientTick tick)
+	{
+		if (!inLibrary)
 		{
-			dirty = false;
-			Layout layout = tracker.solved();
-			routeService.update(settings, layout, playerState(node));
+			return;
 		}
+		checkSearchResult();
+		checkCustomerDialog();
+		flush();
+	}
 
-		if (hitCountsVersion != tracker.getVersion())
+	/** Sends the current state to the route service if anything changed since the last send. */
+	private void flush()
+	{
+		int version = tracker.getVersion();
+		if (version != lastTrackerVersion)
 		{
-			hitCountsVersion = tracker.getVersion();
+			lastTrackerVersion = version;
 			bookcaseHitCounts = tracker.solved() == null ? tracker.bookcaseHitCounts() : new int[0];
 			searchedBookcases = tracker.searchedBookcases();
+			dirty = true;
 		}
+		if (!dirty || lastSettings == null)
+		{
+			return;
+		}
+		dirty = false;
+		Player player = client.getLocalPlayer();
+		int node = player == null ? -1 : nodeOf(player.getWorldLocation());
+		routeService.update(lastSettings, tracker.solved(), playerState(node));
+	}
 
-		RouteService.Snapshot snapshot = routeService.getSnapshot();
-		if (node != lastPlayerNode || snapshot != lastSnapshot)
+	/**
+	 * Path from the player to the next stop. Uses the path the planner computed with the plan when the
+	 * player hasn't moved since, so a new plan is drawn the moment it's ready.
+	 */
+	int[] getPlayerLegPath()
+	{
+		RouteService.Snapshot snap = routeService.getSnapshot();
+		Player player = client.getLocalPlayer();
+		int node = player == null ? -1 : nodeOf(player.getWorldLocation());
+		if (node != lastPlayerNode || snap != lastSnapshot)
 		{
 			lastPlayerNode = node;
-			lastSnapshot = snapshot;
-			playerLegPath = computePlayerLeg(snapshot, node);
+			lastSnapshot = snap;
+			PlayerState st = snap.getState();
+			playerLegPath = st != null && st.getPlayerNode() == node ? snap.getFirstLeg() : computePlayerLeg(snap, node);
 		}
+		return playerLegPath;
 	}
 
 	private void checkSearchResult()

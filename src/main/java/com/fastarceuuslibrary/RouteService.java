@@ -51,7 +51,7 @@ class RouteService
 	static class Snapshot
 	{
 		static final Snapshot EMPTY = new Snapshot(Status.NO_LAYOUT, null, null, null, Plan.none(),
-			Collections.emptyList(), Collections.emptyList(), null);
+			Collections.emptyList(), Collections.emptyList(), null, new int[0]);
 
 		Status status;
 		Layout layout;
@@ -64,6 +64,8 @@ class RouteService
 		List<int[]> followUpPaths;
 		/** State the plan was made for. */
 		PlayerState state;
+		/** Path from the player's tile (as of {@link #state}) to the first stop, so it can be drawn without waiting a tick. */
+		int[] firstLeg;
 	}
 
 	private final ExecutorService solverExecutor = Executors.newSingleThreadExecutor(r -> daemon(r, "fal-solver"));
@@ -203,7 +205,7 @@ class RouteService
 			if (s == null || l == null || st == null)
 			{
 				snapshot = new Snapshot(stat, l, s == null ? null : graphFor(s), null, Plan.none(),
-					Collections.emptyList(), Collections.emptyList(), st);
+					Collections.emptyList(), Collections.emptyList(), st, new int[0]);
 				return;
 			}
 			LibraryGraph g = graphFor(s);
@@ -224,7 +226,13 @@ class RouteService
 				}
 				prev = next;
 			}
-			snapshot = new Snapshot(stat, l, g, sol, plan, leg, follow, st);
+			int[] firstLeg = new int[0];
+			if (!plan.getStops().isEmpty() && st.getPlayerNode() >= 0)
+			{
+				Plan.Stop first = plan.getStops().get(0);
+				firstLeg = walkedPath(g, fieldFor(g, first), st.getPlayerNode(), first);
+			}
+			snapshot = new Snapshot(stat, l, g, sol, plan, leg, follow, st, firstLeg);
 		}
 		catch (RuntimeException e)
 		{
