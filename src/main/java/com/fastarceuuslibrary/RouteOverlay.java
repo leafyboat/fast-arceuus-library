@@ -3,6 +3,7 @@ package com.fastarceuuslibrary;
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.Customer;
+import com.fastarceuuslibrary.core.LayoutTracker;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.plan.Plan;
@@ -33,6 +34,7 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 class RouteOverlay extends Overlay
 {
 	private static final int HINT_RADIUS = 24;
+	private static final Stroke HINT_STROKE = new BasicStroke(2f);
 	private static final Stroke PATH_STROKE = new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
 	private final Client client;
@@ -267,46 +269,83 @@ class RouteOverlay extends Overlay
 	private void renderSearchHints(Graphics2D g, WorldView wv, int plane)
 	{
 		int[] hits = plugin.getBookcaseHitCounts();
+		int[] searched = plugin.getSearchedBookcases();
 		int candidates = plugin.getTracker().candidateCount();
 		Player player = client.getLocalPlayer();
-		if (hits.length == 0 || candidates == 0 || player == null)
+		if (hits.length == 0 || searched.length == 0 || candidates == 0 || player == null)
 		{
 			return;
 		}
 		WorldPoint me = player.getWorldLocation();
+
+		// Brightness is relative to the most likely bookcase in view: at the start every bookcase has
+		// the same small chance, and absolute shading would make them all nearly invisible.
+		int maxHits = 0;
 		for (int slot = 0; slot < LibraryData.SLOT_COUNT; slot++)
 		{
-			if (LibraryData.physical(slot) != slot || LibraryData.plane(slot) != plane || hits[slot] == 0)
+			if (inHintRange(slot, plane, me) && searched[slot] == LayoutTracker.UNSEARCHED)
+			{
+				maxHits = Math.max(maxHits, hits[slot]);
+			}
+		}
+
+		Color hint = config.hintColor();
+		Color done = config.searchedColor();
+		for (int slot = 0; slot < LibraryData.SLOT_COUNT; slot++)
+		{
+			if (!inHintRange(slot, plane, me))
 			{
 				continue;
 			}
-			if (Math.abs(LibraryData.x(slot) - me.getX()) > HINT_RADIUS || Math.abs(LibraryData.y(slot) - me.getY()) > HINT_RADIUS)
-			{
-				continue;
-			}
-			double p = Math.min(1.0, (double) hits[slot] / candidates);
 			LocalPoint lp = LocalPoint.fromWorld(wv, LibraryData.x(slot), LibraryData.y(slot));
-			if (lp == null)
-			{
-				continue;
-			}
-			Polygon poly = Perspective.getCanvasTilePoly(client, lp);
+			Polygon poly = lp == null ? null : Perspective.getCanvasTilePoly(client, lp);
 			if (poly == null)
 			{
 				continue;
 			}
-			Color c = new Color(255, 255, 255, (int) (40 + 200 * p));
-			OverlayUtil.renderPolygon(g, poly, c);
+
+			int result = searched[slot];
+			if (result != LayoutTracker.UNSEARCHED)
+			{
+				String text = result == LayoutTracker.EMPTY ? "empty" : Book.byOrdinal(result).getShortName();
+				OverlayUtil.renderPolygon(g, poly, done, withAlpha(done, 50), HINT_STROKE);
+				drawLabel(g, lp, text, done);
+				continue;
+			}
+			if (hits[slot] == 0 || maxHits == 0)
+			{
+				continue;
+			}
+			double rel = (double) hits[slot] / maxHits;
+			Color c = withAlpha(hint, (int) (hint.getAlpha() * (0.35 + 0.65 * rel)));
+			OverlayUtil.renderPolygon(g, poly, c, withAlpha(hint, (int) (60 * rel)), HINT_STROKE);
+			double p = Math.min(1.0, (double) hits[slot] / candidates);
 			if (p >= 0.2)
 			{
-				String text = Math.round(p * 100) + "%";
-				Point textLoc = Perspective.getCanvasTextLocation(client, g, lp, text, 80);
-				if (textLoc != null)
-				{
-					OverlayUtil.renderTextLocation(g, textLoc, text, c);
-				}
+				drawLabel(g, lp, Math.round(p * 100) + "%", c);
 			}
 		}
+	}
+
+	private static boolean inHintRange(int slot, int plane, WorldPoint me)
+	{
+		return LibraryData.physical(slot) == slot && LibraryData.plane(slot) == plane
+			&& Math.abs(LibraryData.x(slot) - me.getX()) <= HINT_RADIUS
+			&& Math.abs(LibraryData.y(slot) - me.getY()) <= HINT_RADIUS;
+	}
+
+	private void drawLabel(Graphics2D g, LocalPoint lp, String text, Color color)
+	{
+		Point textLoc = Perspective.getCanvasTextLocation(client, g, lp, text, 80);
+		if (textLoc != null)
+		{
+			OverlayUtil.renderTextLocation(g, textLoc, text, withAlpha(color, 255));
+		}
+	}
+
+	private static Color withAlpha(Color c, int alpha)
+	{
+		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, alpha)));
 	}
 
 	private void renderAllBooks(Graphics2D g, WorldView wv, int plane, Layout layout, Set<Integer> planned)

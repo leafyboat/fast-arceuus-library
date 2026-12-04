@@ -97,6 +97,43 @@ public class LayoutTrackerTest
 	}
 
 	@Test
+	public void recordsSearchedBookcases()
+	{
+		Layout truth = Layout.byId(777);
+		LayoutTracker t = new LayoutTracker();
+		int found = truth.slotOf(Book.TWILL_ACCORD);
+		int empty = -1;
+		for (int slot = 0; slot < LibraryData.SLOT_COUNT && empty < 0; slot++)
+		{
+			if (truth.booksAt(slot) == 0)
+			{
+				empty = slot;
+			}
+		}
+		int versionBefore = t.getVersion();
+		t.observe(empty, null, 0);
+		t.observe(found, Book.TWILL_ACCORD, 0);
+		assertTrue(t.getVersion() > versionBefore);
+		int[] searched = t.searchedBookcases();
+		assertEquals(LayoutTracker.EMPTY, searched[LibraryData.physical(empty)]);
+		assertEquals(Book.TWILL_ACCORD.ordinal(), searched[LibraryData.physical(found)]);
+		int unsearched = 0;
+		for (int r : searched)
+		{
+			unsearched += r == LayoutTracker.UNSEARCHED ? 1 : 0;
+		}
+		assertEquals(LibraryData.SLOT_COUNT - 2, unsearched);
+
+		// Searching the same empty bookcase again still refreshes listeners.
+		int v = t.getVersion();
+		t.observe(empty, null, 0);
+		assertTrue(t.getVersion() > v);
+
+		t.reset();
+		assertEquals(LayoutTracker.UNSEARCHED, t.searchedBookcases()[LibraryData.physical(found)]);
+	}
+
+	@Test
 	public void resetForgetsEverything()
 	{
 		LayoutTracker t = new LayoutTracker();

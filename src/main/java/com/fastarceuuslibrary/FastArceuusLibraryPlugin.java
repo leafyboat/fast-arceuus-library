@@ -123,6 +123,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 	private volatile int[] playerLegPath = new int[0];
 	@Getter(AccessLevel.PACKAGE)
 	private volatile int[] bookcaseHitCounts = new int[0];
+	@Getter(AccessLevel.PACKAGE)
+	private volatile int[] searchedBookcases = new int[0];
 	private int hitCountsVersion = -1;
 	private int lastPlayerNode = -1;
 	private RouteService.Snapshot lastSnapshot;
@@ -173,6 +175,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 		lastTrackerVersion = -1;
 		hitCountsVersion = -1;
 		playerLegPath = new int[0];
+		bookcaseHitCounts = new int[0];
+		searchedBookcases = new int[0];
 		inLibrary = false;
 		deliveries = 0;
 		firstDelivery = null;
@@ -325,6 +329,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			hitCountsVersion = tracker.getVersion();
 			bookcaseHitCounts = tracker.solved() == null ? tracker.bookcaseHitCounts() : new int[0];
+			searchedBookcases = tracker.searchedBookcases();
 		}
 
 		RouteService.Snapshot snapshot = routeService.getSnapshot();

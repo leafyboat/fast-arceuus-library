@@ -91,7 +91,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "showSearchHints",
 		name = "Show search hints",
-		description = "Before the layout is known, shade bookcases by how likely they are to hold a book",
+		description = "Before the layout is known, highlight bookcases by how likely they are to hold a book, and mark the ones you have searched",
 		section = displaySection,
 		position = 5
 	)
@@ -137,6 +137,32 @@ public interface FastArceuusLibraryConfig extends Config
 	default Color followUpColor()
 	{
 		return new Color(160, 160, 255, 140);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "hintColor",
+		name = "Search hint colour",
+		description = "Bookcases worth searching while the layout is still unknown. The most likely ones are drawn brightest",
+		section = displaySection,
+		position = 9
+	)
+	default Color hintColor()
+	{
+		return new Color(255, 220, 0, 255);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "searchedColor",
+		name = "Searched colour",
+		description = "Bookcases you've already searched since the books last moved",
+		section = displaySection,
+		position = 10
+	)
+	default Color searchedColor()
+	{
+		return new Color(255, 90, 90, 200);
 	}
 
 	@ConfigItem(

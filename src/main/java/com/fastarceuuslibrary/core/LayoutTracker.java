@@ -83,12 +83,9 @@ public final class LayoutTracker
 			}
 		}
 		observations.add(obs);
-		boolean changed = !before.equals(candidates);
-		if (changed)
-		{
-			version++;
-		}
-		return changed;
+		// Bump even if the candidates didn't change, so "searched" markers refresh.
+		version++;
+		return !before.equals(candidates);
 	}
 
 	private void applyObservation(Observation obs)
@@ -163,6 +160,27 @@ public final class LayoutTracker
 			}
 		}
 		return counts;
+	}
+
+	/** {@link #searchedBookcases()} value for a bookcase not searched since the books last moved. */
+	public static final int UNSEARCHED = -2;
+	/** {@link #searchedBookcases()} value for a search that found nothing. */
+	public static final int EMPTY = -1;
+
+	/**
+	 * For each physical bookcase slot: the ordinal of the book found there, {@link #EMPTY}, or
+	 * {@link #UNSEARCHED}. Covers searches since the books last moved (searches from before a
+	 * detected reshuffle are dropped).
+	 */
+	public synchronized int[] searchedBookcases()
+	{
+		int[] result = new int[LibraryData.SLOT_COUNT];
+		java.util.Arrays.fill(result, UNSEARCHED);
+		for (Observation o : observations)
+		{
+			result[o.physicalSlot] = o.book == null ? EMPTY : o.book.ordinal();
+		}
+		return result;
 	}
 
 	/**
