@@ -31,7 +31,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "showPath",
 		name = "Show path",
-		description = "Draw the walking path to the next stop and along the rest of the route",
+		description = "Draw the walking path to the next stop (and along the rest of the route when Show full route is on)",
 		section = displaySection,
 		position = 0
 	)
@@ -41,11 +41,23 @@ public interface FastArceuusLibraryConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "showFollowUp",
-		name = "Show follow-up",
-		description = "Also show what to do after the current delivery (dimmed)",
+		keyName = "showFullRoute",
+		name = "Show full route",
+		description = "Show every stop of the current trip instead of only the next one. The plugin re-plans after every search, so the next stop is all you need to follow it",
 		section = displaySection,
 		position = 1
+	)
+	default boolean showFullRoute()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "showFollowUp",
+		name = "Show follow-up",
+		description = "With Show full route on, also show what to do after the current delivery (dimmed)",
+		section = displaySection,
+		position = 2
 	)
 	default boolean showFollowUp()
 	{
@@ -57,7 +69,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Show info box",
 		description = "Show the route summary and rates",
 		section = displaySection,
-		position = 2
+		position = 3
 	)
 	default boolean showInfoBox()
 	{
@@ -69,7 +81,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Show on minimap",
 		description = "Mark route stops on the minimap",
 		section = displaySection,
-		position = 3
+		position = 4
 	)
 	default boolean showMinimap()
 	{
@@ -81,7 +93,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Label all books",
 		description = "Label every bookcase that holds a book once the layout is known",
 		section = displaySection,
-		position = 4
+		position = 5
 	)
 	default boolean labelAllBooks()
 	{
@@ -93,7 +105,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Show search hints",
 		description = "Before the layout is known, highlight bookcases by how likely they are to hold a book, and mark the ones you have searched",
 		section = displaySection,
-		position = 5
+		position = 6
 	)
 	default boolean showSearchHints()
 	{
@@ -106,7 +118,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Next stop colour",
 		description = "Colour of the next stop and the path to it",
 		section = displaySection,
-		position = 6
+		position = 7
 	)
 	default Color nextColor()
 	{
@@ -119,7 +131,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Route colour",
 		description = "Colour of later stops on the current leg",
 		section = displaySection,
-		position = 7
+		position = 8
 	)
 	default Color routeColor()
 	{
@@ -132,7 +144,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Follow-up colour",
 		description = "Colour of stops planned after the current delivery",
 		section = displaySection,
-		position = 8
+		position = 9
 	)
 	default Color followUpColor()
 	{
@@ -145,7 +157,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Search hint colour",
 		description = "Bookcases worth searching while the layout is still unknown. The most likely ones are drawn brightest",
 		section = displaySection,
-		position = 9
+		position = 10
 	)
 	default Color hintColor()
 	{
@@ -158,7 +170,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Searched colour",
 		description = "Bookcases you've already searched since the books last moved",
 		section = displaySection,
-		position = 10
+		position = 11
 	)
 	default Color searchedColor()
 	{

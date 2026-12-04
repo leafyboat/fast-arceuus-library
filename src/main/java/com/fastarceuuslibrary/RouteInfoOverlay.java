@@ -120,50 +120,63 @@ class RouteInfoOverlay extends OverlayPanel
 		{
 			return;
 		}
-		String eta = String.format(Locale.ROOT, "~%.0fs", plan.getLegHalfTicks() * 0.3);
-		switch (plan.getReason())
+		Plan.Stop next = stops.get(0);
+		Color nextColor = opaque(config.nextColor());
+		switch (next.getType())
 		{
-			case DELIVER_HELD:
-				line("Next", "deliver to " + shortName(stops.get(0).getCustomer()), GOOD);
+			case SEARCH:
+				line("Next", next.getBook().getShortName() + " (" + floor(next.getSlot()) + ")", nextColor);
 				break;
-			case FETCH:
-			{
-				int extra = plan.extraBooks();
-				line("Next", "fetch" + (extra > 0 ? " +" + extra + " extra" : " only the request") + " " + eta, Color.WHITE);
+			case DELIVER:
+				line("Next", "deliver to " + shortName(next.getCustomer()), GOOD);
 				break;
-			}
-			case NEXT_CUSTOMER:
-			{
-				Plan.Stop last = stops.get(stops.size() - 1);
-				int books = stops.size() - 1;
-				if (books > 0)
-				{
-					line("Next", "restock " + books + ", ask " + shortName(last.getCustomer()) + " " + eta, Color.YELLOW);
-				}
-				else
-				{
-					line("Next", "ask " + shortName(last.getCustomer()), Color.WHITE);
-				}
-				break;
-			}
 			default:
+				line("Next", "ask " + shortName(next.getCustomer()), nextColor);
 				break;
+		}
+
+		// One line for the trip as a whole: how many books, where it ends, and how long it takes.
+		int books = 0;
+		for (Plan.Stop s : stops)
+		{
+			books += s.getType() == Plan.StopType.SEARCH ? 1 : 0;
+		}
+		Plan.Stop end = stops.get(stops.size() - 1);
+		String eta = String.format(Locale.ROOT, " ~%.0fs", plan.getLegHalfTicks() * 0.3);
+		String count = books + (books == 1 ? " book" : " books");
+		if (plan.getReason() == Plan.Reason.FETCH)
+		{
+			line("Trip", count + ", deliver" + eta, Color.WHITE);
+		}
+		else if (plan.getReason() == Plan.Reason.NEXT_CUSTOMER && books > 0)
+		{
+			line("Lap", count + ", ask " + shortName(end.getCustomer()) + eta, Color.YELLOW);
+		}
+
+		if (!config.showFullRoute())
+		{
+			return;
 		}
 		for (int i = 0; i < stops.size() && i < 6; i++)
 		{
 			Plan.Stop s = stops.get(i);
 			if (s.getType() == Plan.StopType.SEARCH)
 			{
-				line((i + 1) + ".", s.getBook().getShortName() + " (" + floor(s.getSlot()) + ")", i == 0 ? config.nextColor() : Color.WHITE);
+				line((i + 1) + ".", s.getBook().getShortName() + " (" + floor(s.getSlot()) + ")", i == 0 ? nextColor : Color.WHITE);
 			}
 		}
 		if (config.showFollowUp() && !plan.getFollowUp().isEmpty())
 		{
 			List<Plan.Stop> f = plan.getFollowUp();
 			Plan.Stop ask = f.get(f.size() - 1);
-			int books = f.size() - 1;
-			line("Then", (books > 0 ? "restock " + books + ", " : "") + "ask " + shortName(ask.getCustomer()), MUTED);
+			int restock = f.size() - 1;
+			line("Then", (restock > 0 ? "restock " + restock + ", " : "") + "ask " + shortName(ask.getCustomer()), MUTED);
 		}
+	}
+
+	private static Color opaque(Color c)
+	{
+		return new Color(c.getRed(), c.getGreen(), c.getBlue());
 	}
 
 	private static String floor(int slot)

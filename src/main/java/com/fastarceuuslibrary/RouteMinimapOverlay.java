@@ -46,7 +46,8 @@ class RouteMinimapOverlay extends Overlay
 		int plane = wv.getPlane();
 		Plan plan = plugin.getRouteService().getSnapshot().getPlan();
 		List<Plan.Stop> stops = plan.getStops();
-		for (int i = stops.size() - 1; i >= 0; i--)
+		int last = config.showFullRoute() ? stops.size() - 1 : Math.min(0, stops.size() - 1);
+		for (int i = last; i >= 0; i--)
 		{
 			mark(g, wv, plane, stops.get(i), i == 0 ? config.nextColor() : config.routeColor());
 		}

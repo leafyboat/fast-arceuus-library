@@ -87,23 +87,30 @@ class RouteOverlay extends Overlay
 			renderAllBooks(g, wv, plane, layout, planned);
 		}
 
+		// By default only the next stop is shown: the plan is recomputed after every search, so later
+		// stops are just the current forecast. "Show full route" draws the whole trip.
+		boolean full = config.showFullRoute();
+		boolean followUp = full && config.showFollowUp();
 		if (config.showPath())
 		{
-			if (config.showFollowUp())
+			if (followUp)
 			{
 				for (int[] path : snap.getFollowUpPaths())
 				{
 					drawPath(g, wv, nav, plane, path, config.followUpColor());
 				}
 			}
-			for (int[] path : snap.getLegPaths())
+			if (full)
 			{
-				drawPath(g, wv, nav, plane, path, config.routeColor());
+				for (int[] path : snap.getLegPaths())
+				{
+					drawPath(g, wv, nav, plane, path, config.routeColor());
+				}
 			}
 			drawPath(g, wv, nav, plane, plugin.getPlayerLegPath(), config.nextColor());
 		}
 
-		if (config.showFollowUp())
+		if (followUp)
 		{
 			List<Plan.Stop> follow = plan.getFollowUp();
 			for (Plan.Stop s : follow)
@@ -115,10 +122,10 @@ class RouteOverlay extends Overlay
 			}
 		}
 		List<Plan.Stop> stops = plan.getStops();
-		for (int i = stops.size() - 1; i >= 0; i--)
+		for (int i = full ? stops.size() - 1 : Math.min(0, stops.size() - 1); i >= 0; i--)
 		{
 			Color c = i == 0 ? config.nextColor() : config.routeColor();
-			drawStop(g, wv, plane, stops.get(i), c, (i + 1) + ". " + label(stops.get(i)));
+			drawStop(g, wv, plane, stops.get(i), c, full ? (i + 1) + ". " + label(stops.get(i)) : label(stops.get(i)));
 		}
 		return null;
 	}
