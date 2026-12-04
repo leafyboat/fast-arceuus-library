@@ -3,7 +3,9 @@ package com.fastarceuuslibrary.core.nav;
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.LibraryData;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Library-specific view of the {@link NavGraph}: which tiles you can search each bookcase from,
@@ -14,12 +16,27 @@ public final class LibraryGraph
 	private final NavGraph nav;
 	private final int[][] slotTiles = new int[LibraryData.SLOT_COUNT][];
 	private final int[][] customerTiles = new int[Customer.COUNT][];
-	private final DistanceField[] slotFields = new DistanceField[LibraryData.SLOT_COUNT];
+	/** LRU cache of fields by physical slot; one field is 128 KB, so keep only what the current layout needs. */
+	private final Map<Integer, DistanceField> slotFields;
 	private final DistanceField[] customerFields = new DistanceField[Customer.COUNT];
 
 	public LibraryGraph(NavGraph nav)
 	{
+		this(nav, 48);
+	}
+
+	/** @param maxCachedSlots distance fields kept per physical bookcase (LRU) */
+	public LibraryGraph(NavGraph nav, int maxCachedSlots)
+	{
 		this.nav = nav;
+		this.slotFields = new LinkedHashMap<Integer, DistanceField>(64, 0.75f, true)
+		{
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<Integer, DistanceField> eldest)
+			{
+				return size() > maxCachedSlots;
+			}
+		};
 		CollisionGrid g = nav.getGrid();
 		for (int slot = 0; slot < LibraryData.SLOT_COUNT; slot++)
 		{
@@ -57,11 +74,13 @@ public final class LibraryGraph
 	public synchronized DistanceField fieldToSlot(int slot)
 	{
 		int phys = LibraryData.physical(slot);
-		if (slotFields[phys] == null)
+		DistanceField f = slotFields.get(phys);
+		if (f == null)
 		{
-			slotFields[phys] = nav.distancesTo(slotTiles[phys]);
+			f = nav.distancesTo(slotTiles[phys]);
+			slotFields.put(phys, f);
 		}
-		return slotFields[phys];
+		return f;
 	}
 
 	public synchronized DistanceField fieldToCustomer(int customer)

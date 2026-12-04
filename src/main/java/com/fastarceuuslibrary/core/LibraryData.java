@@ -15,7 +15,8 @@ import static com.fastarceuuslibrary.core.Book.*;
  * That gives {@code 5 * 353 = 1765} possible layouts, which reshuffle every 80-100 minutes.
  * <p>
  * Bookcase coordinates and sequences are taken from RuneLite's built-in Kourend Library plugin.
- * Six physical bookcases in the south-west of the top floor appear twice in the index list.
+ * Five physical bookcases in the south-west of the top floor appear twice in the index list
+ * (slots 259/239, 260/238, 261/236, 263/234 and 265/243), so there are 348 physical bookcases.
  */
 public final class LibraryData
 {

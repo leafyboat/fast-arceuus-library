@@ -1,0 +1,230 @@
+package com.fastarceuuslibrary;
+
+import java.awt.Color;
+import net.runelite.client.config.Alpha;
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+
+@ConfigGroup(FastArceuusLibraryConfig.GROUP)
+public interface FastArceuusLibraryConfig extends Config
+{
+	String GROUP = "fastarceuuslibrary";
+
+	@ConfigSection(
+		name = "Display",
+		description = "What the route overlay shows",
+		position = 0
+	)
+	String displaySection = "display";
+
+	@ConfigSection(
+		name = "Timing model",
+		description = "Assumptions used when optimising routes. Change these if your measurements differ.",
+		position = 1,
+		closedByDefault = true
+	)
+	String timingSection = "timing";
+
+	@ConfigItem(
+		keyName = "showPath",
+		name = "Show path",
+		description = "Draw the walking path to the next stop and along the rest of the route",
+		section = displaySection,
+		position = 0
+	)
+	default boolean showPath()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showFollowUp",
+		name = "Show follow-up",
+		description = "Also show what to do after the current delivery (dimmed)",
+		section = displaySection,
+		position = 1
+	)
+	default boolean showFollowUp()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showInfoBox",
+		name = "Show info box",
+		description = "Show the route summary and rates",
+		section = displaySection,
+		position = 2
+	)
+	default boolean showInfoBox()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showMinimap",
+		name = "Show on minimap",
+		description = "Mark route stops on the minimap",
+		section = displaySection,
+		position = 3
+	)
+	default boolean showMinimap()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "labelAllBooks",
+		name = "Label all books",
+		description = "Label every bookcase that holds a book once the layout is known",
+		section = displaySection,
+		position = 4
+	)
+	default boolean labelAllBooks()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "showSearchHints",
+		name = "Show search hints",
+		description = "Before the layout is known, shade bookcases by how likely they are to hold a book",
+		section = displaySection,
+		position = 5
+	)
+	default boolean showSearchHints()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "nextColor",
+		name = "Next stop colour",
+		description = "Colour of the next stop and the path to it",
+		section = displaySection,
+		position = 6
+	)
+	default Color nextColor()
+	{
+		return new Color(0, 255, 128, 220);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "routeColor",
+		name = "Route colour",
+		description = "Colour of later stops on the current leg",
+		section = displaySection,
+		position = 7
+	)
+	default Color routeColor()
+	{
+		return new Color(255, 200, 0, 200);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "followUpColor",
+		name = "Follow-up colour",
+		description = "Colour of stops planned after the current delivery",
+		section = displaySection,
+		position = 8
+	)
+	default Color followUpColor()
+	{
+		return new Color(160, 160, 255, 140);
+	}
+
+	@ConfigItem(
+		keyName = "useRailings",
+		name = "Use railing shortcuts",
+		description = "Allow the Agility railing jump-downs (52 middle floor, 62 top floor) if your Agility level is high enough",
+		section = timingSection,
+		position = 0
+	)
+	default boolean useRailings()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "running",
+		name = "Assume running",
+		description = "Plan for running (2 tiles per tick). Turn off if you walk.",
+		section = timingSection,
+		position = 1
+	)
+	default boolean running()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(
+		keyName = "searchTicks",
+		name = "Bookcase search (ticks)",
+		description = "Time lost per bookcase search",
+		section = timingSection,
+		position = 2
+	)
+	default int searchTicks()
+	{
+		return 2;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(
+		keyName = "stairTicks",
+		name = "Stairs (ticks)",
+		description = "Time to climb a staircase",
+		section = timingSection,
+		position = 3
+	)
+	default int stairTicks()
+	{
+		return 2;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(
+		keyName = "railingTicks",
+		name = "Railing jump (ticks)",
+		description = "Time for a railing jump-down",
+		section = timingSection,
+		position = 4
+	)
+	default int railingTicks()
+	{
+		return 3;
+	}
+
+	@Range(min = 0, max = 20)
+	@ConfigItem(
+		keyName = "dialogueTicks",
+		name = "Dialogue per book (ticks)",
+		description = "Asking and delivering overhead per book. Only affects the books/hour estimate, not the route.",
+		section = timingSection,
+		position = 5
+	)
+	default int dialogueTicks()
+	{
+		return 6;
+	}
+
+	@Range(min = 1, max = 8)
+	@ConfigItem(
+		keyName = "solverThreads",
+		name = "Solver threads",
+		description = "CPU threads used for the few seconds of optimisation after the layout is found",
+		section = timingSection,
+		position = 6
+	)
+	default int solverThreads()
+	{
+		return 2;
+	}
+}

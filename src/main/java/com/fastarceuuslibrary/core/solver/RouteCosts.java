@@ -102,4 +102,27 @@ public final class RouteCosts
 	{
 		return customerToCustomer[c][e];
 	}
+
+	/** The book-to-book matrix itself (do not modify). */
+	public int[][] bookToBookMatrix()
+	{
+		return bookToBook;
+	}
+
+	/** Travel time from customer {@code c} to every book (copy). */
+	public int[] fromCustomer(int c)
+	{
+		return customerToBook[c].clone();
+	}
+
+	/** Travel time from every book to customer {@code e} (copy). */
+	public int[] toCustomer(int e)
+	{
+		int[] col = new int[BOOKS];
+		for (int b = 0; b < BOOKS; b++)
+		{
+			col[b] = bookToCustomer[b][e];
+		}
+		return col;
+	}
 }

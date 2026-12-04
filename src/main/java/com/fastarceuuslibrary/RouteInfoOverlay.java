@@ -1,0 +1,169 @@
+package com.fastarceuuslibrary;
+
+import com.fastarceuuslibrary.core.Book;
+import com.fastarceuuslibrary.core.Customer;
+import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.plan.Plan;
+import com.fastarceuuslibrary.core.solver.Solution;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.util.List;
+import java.util.Locale;
+import javax.inject.Inject;
+import net.runelite.client.ui.overlay.OverlayPanel;
+import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.components.LineComponent;
+import net.runelite.client.ui.overlay.components.TitleComponent;
+
+/** Text summary: layout status, request, what to do next, and rates. */
+class RouteInfoOverlay extends OverlayPanel
+{
+	private static final Color GOOD = new Color(0, 255, 128);
+	private static final Color MUTED = new Color(180, 180, 180);
+
+	private final FastArceuusLibraryPlugin plugin;
+	private final FastArceuusLibraryConfig config;
+
+	@Inject
+	RouteInfoOverlay(FastArceuusLibraryPlugin plugin, FastArceuusLibraryConfig config)
+	{
+		super(plugin);
+		this.plugin = plugin;
+		this.config = config;
+		setPosition(OverlayPosition.TOP_LEFT);
+		panelComponent.setPreferredSize(new Dimension(190, 0));
+	}
+
+	@Override
+	public Dimension render(Graphics2D g)
+	{
+		if (!plugin.isInLibrary() || !config.showInfoBox())
+		{
+			return null;
+		}
+		RouteService.Snapshot snap = plugin.getRouteService().getSnapshot();
+		panelComponent.getChildren().add(TitleComponent.builder().text("Arceuus Library").build());
+
+		if (snap.getLayout() == null)
+		{
+			int left = plugin.getTracker().candidateCount();
+			line("Layout", left == LibraryData.LAYOUT_COUNT ? "unknown" : left + " possible", Color.WHITE);
+			line("", "Search bookcases to locate books", MUTED);
+			return super.render(g);
+		}
+
+		switch (snap.getStatus())
+		{
+			case SOLVING:
+				line("Layout", "found, optimising...", Color.YELLOW);
+				break;
+			case FAILED:
+				line("Layout", "found (optimiser failed)", Color.RED);
+				break;
+			default:
+				line("Layout", "found", GOOD);
+		}
+
+		Book req = plugin.getRequestBook();
+		Customer reqCustomer = plugin.getRequestCustomer();
+		if (req != null && reqCustomer != null)
+		{
+			boolean held = (plugin.getInventoryMask() & req.bit()) != 0;
+			line("Request", req.getShortName() + " for " + shortName(reqCustomer), held ? GOOD : Color.WHITE);
+		}
+		line("Books held", Integer.bitCount(plugin.getInventoryMask() & Book.ALL_REQUESTABLE) + " / " + Book.REQUESTABLE_COUNT, Color.WHITE);
+
+		Plan plan = snap.getPlan();
+		describe(plan);
+
+		Solution sol = snap.getSolution();
+		if (sol != null)
+		{
+			line("Optimal rate", String.format(Locale.ROOT, "%.0f books/h", sol.booksPerHour(config.dialogueTicks())), MUTED);
+		}
+		double session = plugin.sessionBooksPerHour();
+		if (plugin.getDeliveries() > 0)
+		{
+			String rate = session > 0 ? String.format(Locale.ROOT, ", %.0f/h", session) : "";
+			line("Session", plugin.getDeliveries() + " books" + rate, MUTED);
+		}
+		return super.render(g);
+	}
+
+	private void describe(Plan plan)
+	{
+		List<Plan.Stop> stops = plan.getStops();
+		if (stops.isEmpty())
+		{
+			return;
+		}
+		String eta = String.format(Locale.ROOT, "~%.0fs", plan.getLegHalfTicks() * 0.3);
+		switch (plan.getReason())
+		{
+			case DELIVER_HELD:
+				line("Next", "deliver to " + shortName(stops.get(0).getCustomer()), GOOD);
+				break;
+			case FETCH:
+			{
+				int extra = plan.extraBooks();
+				line("Next", "fetch" + (extra > 0 ? " +" + extra + " extra" : " only the request") + " " + eta, Color.WHITE);
+				break;
+			}
+			case NEXT_CUSTOMER:
+			{
+				Plan.Stop last = stops.get(stops.size() - 1);
+				int books = stops.size() - 1;
+				if (books > 0)
+				{
+					line("Next", "restock " + books + ", ask " + shortName(last.getCustomer()) + " " + eta, Color.YELLOW);
+				}
+				else
+				{
+					line("Next", "ask " + shortName(last.getCustomer()), Color.WHITE);
+				}
+				break;
+			}
+			default:
+				break;
+		}
+		for (int i = 0; i < stops.size() && i < 6; i++)
+		{
+			Plan.Stop s = stops.get(i);
+			if (s.getType() == Plan.StopType.SEARCH)
+			{
+				line((i + 1) + ".", s.getBook().getShortName() + " (" + floor(s.getSlot()) + ")", i == 0 ? config.nextColor() : Color.WHITE);
+			}
+		}
+		if (config.showFollowUp() && !plan.getFollowUp().isEmpty())
+		{
+			List<Plan.Stop> f = plan.getFollowUp();
+			Plan.Stop ask = f.get(f.size() - 1);
+			int books = f.size() - 1;
+			line("Then", (books > 0 ? "restock " + books + ", " : "") + "ask " + shortName(ask.getCustomer()), MUTED);
+		}
+	}
+
+	private static String floor(int slot)
+	{
+		switch (LibraryData.plane(slot))
+		{
+			case 0:
+				return "ground";
+			case 1:
+				return "middle";
+			default:
+				return "top";
+		}
+	}
+
+	private static String shortName(Customer c)
+	{
+		return c == Customer.GRACKLEBONE ? "Gracklebone" : c.getDisplayName();
+	}
+
+	private void line(String left, String right, Color color)
+	{
+		panelComponent.getChildren().add(LineComponent.builder().left(left).right(right).rightColor(color).build());
+	}
+}
