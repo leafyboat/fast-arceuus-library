@@ -227,6 +227,139 @@ public final class NavGraph
 	}
 
 	/** True if {@code to} is reached from {@code from} by a transport rather than a step. */
+	/** Direction indices (see {@link #DX}) in the order the game's route finder tries them: W, E, S, N, SW, SE, NW, NE. */
+	private static final int[] GAME_ORDER = {6, 2, 4, 0, 5, 3, 7, 1};
+
+	/**
+	 * The walking path the game itself takes from {@code start} to the nearest of {@code targets} on
+	 * the same plane.
+	 * <p>
+	 * Diagonal and straight steps take the same time, so there are usually many equally short paths.
+	 * The game's route finder is a breadth-first search that tries neighbours in a fixed order (west,
+	 * east, south, north, south-west, south-east, north-west, north-east), keeps the first way it
+	 * reaches each tile, and stops at the first target it takes off the queue. Doing the same here
+	 * breaks ties the way the game does, so the drawn path matches where the player actually walks.
+	 *
+	 * @return tiles from start to the target reached, inclusive; null if none is reachable on start's plane
+	 */
+	public int[] gamePath(int start, int[] targets)
+	{
+		int plane = plane(start);
+		int base = plane * PLANE_NODES;
+		boolean[] isTarget = new boolean[PLANE_NODES];
+		boolean any = false;
+		for (int t : targets)
+		{
+			if (t >= 0 && plane(t) == plane)
+			{
+				isTarget[t - base] = true;
+				any = true;
+			}
+		}
+		if (!any)
+		{
+			return null;
+		}
+		int[] parent = new int[PLANE_NODES];
+		Arrays.fill(parent, -2);
+		int[] queue = new int[PLANE_NODES];
+		int head = 0;
+		int tail = 0;
+		int s = start - base;
+		parent[s] = -1;
+		queue[tail++] = s;
+		int found = -1;
+		while (head < tail)
+		{
+			int cur = queue[head++];
+			if (isTarget[cur])
+			{
+				found = cur;
+				break;
+			}
+			int cx = cur % SIZE;
+			int cy = cur / SIZE;
+			int mask = moves[base + cur] & 0xFF;
+			for (int dir : GAME_ORDER)
+			{
+				if ((mask & (1 << dir)) == 0)
+				{
+					continue;
+				}
+				int nx = cx + DX[dir];
+				int ny = cy + DY[dir];
+				if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE)
+				{
+					continue;
+				}
+				int nb = ny * SIZE + nx;
+				if (parent[nb] == -2)
+				{
+					parent[nb] = cur;
+					queue[tail++] = nb;
+				}
+			}
+		}
+		if (found < 0)
+		{
+			return null;
+		}
+		int len = 0;
+		for (int v = found; v >= 0; v = parent[v])
+		{
+			len++;
+		}
+		int[] path = new int[len];
+		for (int v = found, i = len - 1; v >= 0; v = parent[v], i--)
+		{
+			path[i] = base + v;
+		}
+		return path;
+	}
+
+	/**
+	 * Re-draws a route as the game would walk it. The route's stairs and railing jumps are kept (they
+	 * decide the travel time), but every walking stretch between them is replaced by {@link #gamePath}.
+	 * The last stretch may end on any of {@code finalTargets} (for a customer, whichever adjacent tile
+	 * the game reaches first).
+	 *
+	 * @param route        tiles from a distance-field trace, including transport hops
+	 * @param finalTargets tiles the route may end on; null to keep the route's own last tile
+	 */
+	public int[] asWalked(int[] route, int[] finalTargets)
+	{
+		if (route == null || route.length < 2)
+		{
+			return route;
+		}
+		int[] out = new int[route.length * 2 + 16];
+		int n = 0;
+		int segStart = 0;
+		for (int i = 1; i <= route.length; i++)
+		{
+			boolean end = i == route.length;
+			if (!end && !isTransportEdge(route[i - 1], route[i]))
+			{
+				continue;
+			}
+			// Walking stretch route[segStart .. i-1]; a transport hop (or the end) follows.
+			int[] targets = end && finalTargets != null ? finalTargets : new int[]{route[i - 1]};
+			int[] walked = gamePath(route[segStart], targets);
+			if (walked == null || walked.length > i - segStart)
+			{
+				walked = Arrays.copyOfRange(route, segStart, i);
+			}
+			if (n + walked.length > out.length)
+			{
+				out = Arrays.copyOf(out, (n + walked.length) * 2);
+			}
+			System.arraycopy(walked, 0, out, n, walked.length);
+			n += walked.length;
+			segStart = i;
+		}
+		return Arrays.copyOf(out, n);
+	}
+
 	public boolean isTransportEdge(int from, int to)
 	{
 		if (plane(from) != plane(to))

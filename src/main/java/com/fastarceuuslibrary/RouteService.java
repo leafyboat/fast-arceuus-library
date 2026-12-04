@@ -237,7 +237,13 @@ class RouteService
 	{
 		DistanceField field = fieldFor(g, to);
 		int start = field.closest(from.getTargetNodes());
-		return trace(field, start);
+		return walkedPath(g, field, start, to);
+	}
+
+	/** Route from {@code start} to {@code stop}, drawn the way the game walks it. */
+	static int[] walkedPath(LibraryGraph g, DistanceField field, int start, Plan.Stop stop)
+	{
+		return g.getNav().asWalked(trace(field, start), stop.getTargetNodes());
 	}
 
 	static DistanceField fieldFor(LibraryGraph g, Plan.Stop stop)

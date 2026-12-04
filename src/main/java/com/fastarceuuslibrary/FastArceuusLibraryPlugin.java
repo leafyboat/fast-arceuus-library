@@ -513,7 +513,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 		Plan.Stop first = snapshot.getPlan().getStops().get(0);
 		DistanceField field = RouteService.fieldFor(snapshot.getGraph(), first);
-		return RouteService.trace(field, node);
+		return RouteService.walkedPath(snapshot.getGraph(), field, node, first);
 	}
 
 	/** Nav graph node for a world point, or -1 outside the library region. */
