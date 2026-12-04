@@ -2,6 +2,7 @@ package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
+import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.plan.Plan;
@@ -51,6 +52,13 @@ class RouteInfoOverlay extends OverlayPanel
 		{
 			int left = plugin.getTracker().candidateCount();
 			line("Layout", left == LibraryData.LAYOUT_COUNT ? "unknown" : left + " possible", Color.WHITE);
+		}
+		else if (plugin.getTracker().isUnconfirmed())
+		{
+			// Remembered from earlier; the next search that finds a book confirms it.
+			LayoutMemory.Entry e = plugin.getLayoutMemory().get(plugin.getClient().getWorld());
+			long mins = e == null ? 0 : Math.max(0, (System.currentTimeMillis() - e.getConfirmedAt()) / 60_000);
+			line("Layout", "remembered (" + mins + " min)", Color.YELLOW);
 		}
 		else
 		{

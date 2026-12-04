@@ -3,6 +3,7 @@ package com.fastarceuuslibrary;
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LayoutTracker;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
@@ -63,6 +64,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 {
 	/** RS-profile config key holding {@link RequestTracker#serialize()}. */
 	private static final String REQUEST_STATE_KEY = "requestState";
+	/** Config key holding {@link LayoutMemory#serialize()}. Layouts are per world, not per account. */
+	private static final String LAYOUT_MEMORY_KEY = "layoutMemory";
 	private static final String NOTHING_FOUND = "You don't find anything useful here.";
 	private static final String BOOKS_SHIFTED = "You hear the shifting of books due to a mysterious force";
 
@@ -93,6 +96,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 
 	@Getter(AccessLevel.PACKAGE)
 	private final LayoutTracker tracker = new LayoutTracker();
+	@Getter(AccessLevel.PACKAGE)
+	private final LayoutMemory layoutMemory = new LayoutMemory();
+	private boolean loggedOut = true;
 
 	@Getter(AccessLevel.PACKAGE)
 	private RouteService routeService;
@@ -145,12 +151,16 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.add(minimapOverlay);
 		overlayManager.add(infoOverlay);
 		dirty = true;
+		layoutMemory.restore(configManager.getConfiguration(FastArceuusLibraryConfig.GROUP, LAYOUT_MEMORY_KEY));
 		clientThread.invoke(() ->
 		{
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				updateInventory();
 				loadRequests();
+				lastWorld = client.getWorld();
+				loggedOut = false;
+				restoreLayout();
 			}
 		});
 	}
@@ -163,6 +173,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.remove(infoOverlay);
 		routeService.shutdown();
 		tracker.reset();
+		lastWorld = -1;
+		loggedOut = true;
 		customerNpcs.clear();
 		requests.reset();
 		savedRequestState = null;
@@ -196,16 +208,21 @@ public class FastArceuusLibraryPlugin extends Plugin
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
 			customerNpcs.clear();
+			loggedOut = true;
 		}
 		if (event.getGameState() == GameState.LOGGED_IN)
 		{
 			int world = client.getWorld();
-			if (lastWorld != -1 && world != lastWorld)
+			if (loggedOut || world != lastWorld)
 			{
-				// Book locations differ between worlds; the request belongs to the player and carries over.
+				// Fresh login or a new world: book locations differ per world, and may have shuffled while
+				// we were away, so start from what's remembered for this world (if still trustworthy).
+				// The request belongs to the player and carries over.
 				tracker.reset();
+				lastWorld = world;
+				loggedOut = false;
+				restoreLayout();
 			}
-			lastWorld = world;
 			dirty = true;
 		}
 	}
@@ -252,6 +269,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			log.debug("Library books shifted; resetting layout");
 			tracker.reset();
+			layoutMemory.shuffled(client.getWorld(), System.currentTimeMillis());
+			saveLayoutMemory();
 			dirty = true;
 		}
 	}
@@ -478,6 +497,32 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			dirty = true;
 		}
+		Layout solved = tracker.solved();
+		if (book != null && solved != null && !tracker.isUnconfirmed())
+		{
+			// A book where the layout says: remember the layout as current as of now.
+			layoutMemory.confirm(client.getWorld(), solved.id(), System.currentTimeMillis());
+			saveLayoutMemory();
+		}
+	}
+
+	/** Starts the tracker from this world's remembered layout, if it's still likely to be current. */
+	private void restoreLayout()
+	{
+		int world = client.getWorld();
+		LayoutMemory.Entry e = layoutMemory.get(world);
+		LayoutMemory.Verdict verdict = LayoutMemory.judge(e, System.currentTimeMillis());
+		log.debug("Remembered layout for world {}: {} -> {}", world, e, verdict);
+		if (verdict != LayoutMemory.Verdict.FORGET)
+		{
+			tracker.assume(Layout.byId(e.getLayoutId()), verdict == LayoutMemory.Verdict.CERTAIN);
+			dirty = true;
+		}
+	}
+
+	private void saveLayoutMemory()
+	{
+		configManager.setConfiguration(FastArceuusLibraryConfig.GROUP, LAYOUT_MEMORY_KEY, layoutMemory.serialize());
 	}
 
 	private void updateInventory()

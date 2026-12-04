@@ -42,6 +42,8 @@ public final class LayoutTracker
 	private final BitSet candidates = new BitSet(LibraryData.LAYOUT_COUNT);
 	private final List<Observation> observations = new ArrayList<>();
 	private int version;
+	/** True while the candidates come from a remembered layout no search has confirmed yet. */
+	private boolean unconfirmed;
 
 	public LayoutTracker()
 	{
@@ -52,7 +54,36 @@ public final class LayoutTracker
 	{
 		candidates.set(0, LibraryData.LAYOUT_COUNT);
 		observations.clear();
+		unconfirmed = false;
 		version++;
+	}
+
+	/**
+	 * Start from a layout remembered from earlier (see {@link LayoutMemory}) instead of from scratch.
+	 * Every layout with the same requestable-book placement stays a candidate. The next search either
+	 * confirms it or, if it contradicts it, makes tracking start over from that search.
+	 *
+	 * @param confirmed true if the layout is known to be current, false if it's only likely
+	 */
+	public synchronized void assume(Layout layout, boolean confirmed)
+	{
+		candidates.clear();
+		for (int id = 0; id < ALL.length; id++)
+		{
+			if (ALL[id].sameRequestablePlacement(layout))
+			{
+				candidates.set(id);
+			}
+		}
+		observations.clear();
+		unconfirmed = !confirmed;
+		version++;
+	}
+
+	/** True while tracking a remembered layout that no search has confirmed yet. */
+	public synchronized boolean isUnconfirmed()
+	{
+		return unconfirmed;
 	}
 
 	/**
@@ -68,8 +99,14 @@ public final class LayoutTracker
 		Observation obs = new Observation(LibraryData.physical(slot), book, carriedMask);
 		BitSet before = (BitSet) candidates.clone();
 		applyObservation(obs);
+		if (!candidates.isEmpty() && book != null)
+		{
+			// A book where the remembered layout says it should be: it's current.
+			unconfirmed = false;
+		}
 		if (candidates.isEmpty())
 		{
+			unconfirmed = false;
 			// The library reshuffled since the earlier observations; only the new one still holds.
 			observations.clear();
 			candidates.set(0, LibraryData.LAYOUT_COUNT);
