@@ -23,6 +23,8 @@ public final class LayoutMemory
 	public static final long SHUFFLE_MIN_MS = 80 * 60_000L;
 	public static final long SHUFFLE_MAX_MS = 100 * 60_000L;
 	public static final long UNTIMED_TRUST_MS = 20 * 60_000L;
+	/** Re-confirming the same layout is written to the config at most this often. */
+	public static final long SAVE_INTERVAL_MS = 60_000L;
 	private static final int MAX_WORLDS = 8;
 
 	/** What we know about one world. */
@@ -48,6 +50,11 @@ public final class LayoutMemory
 	}
 
 	private final Map<Integer, Entry> worlds = new LinkedHashMap<>();
+	/** Something changed since the last {@link #save}. */
+	private boolean unsaved;
+	/** A change that shouldn't wait: a new layout or a shuffle. */
+	private boolean urgent;
+	private long savedAt;
 
 	public static Verdict judge(Entry e, long now)
 	{
@@ -84,13 +91,43 @@ public final class LayoutMemory
 	{
 		Entry old = worlds.get(world);
 		long shuffle = old != null ? old.shuffleSeenAt : 0;
+		urgent |= old == null || old.layoutId != layoutId;
+		unsaved = true;
 		put(world, new Entry(layoutId, now, shuffle));
 	}
 
 	/** Records that the books shifted on this world at {@code now}; any saved layout is void. */
 	public void shuffled(int world, long now)
 	{
+		urgent = true;
+		unsaved = true;
 		put(world, new Entry(-1, 0, now));
+	}
+
+	/**
+	 * Whether to write {@link #save} to the config now. A new layout or a shuffle is written straight
+	 * away. Re-confirming the same layout, which happens with every book found, waits until
+	 * {@link #SAVE_INTERVAL_MS} after the last write; that costs at most a minute of trust if the
+	 * client closes before then.
+	 */
+	public boolean needsSave(long now)
+	{
+		return unsaved && (urgent || now - savedAt >= SAVE_INTERVAL_MS);
+	}
+
+	/** Whether anything changed since the last {@link #save}, e.g. to flush it on logout. */
+	public boolean hasUnsaved()
+	{
+		return unsaved;
+	}
+
+	/** Marks everything as written at {@code now} and returns the text to write. */
+	public String save(long now)
+	{
+		unsaved = false;
+		urgent = false;
+		savedAt = now;
+		return serialize();
 	}
 
 	private void put(int world, Entry e)
@@ -123,6 +160,9 @@ public final class LayoutMemory
 	public void restore(String saved)
 	{
 		worlds.clear();
+		unsaved = false;
+		urgent = false;
+		savedAt = 0;
 		if (saved == null || saved.isEmpty())
 		{
 			return;

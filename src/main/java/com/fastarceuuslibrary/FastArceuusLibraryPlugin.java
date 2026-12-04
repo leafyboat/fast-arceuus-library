@@ -168,6 +168,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		saveLayoutMemory(true);
 		overlayManager.remove(routeOverlay);
 		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(infoOverlay);
@@ -207,6 +208,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 	{
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
+			saveLayoutMemory(true);
 			customerNpcs.clear();
 			loggedOut = true;
 		}
@@ -270,7 +272,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 			log.debug("Library books shifted; resetting layout");
 			tracker.reset();
 			layoutMemory.shuffled(client.getWorld(), System.currentTimeMillis());
-			saveLayoutMemory();
+			saveLayoutMemory(false);
 			dirty = true;
 		}
 	}
@@ -302,6 +304,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick tick)
 	{
+		// Writes a re-confirmed layout that was held back to limit config writes, once it's due.
+		saveLayoutMemory(false);
 		Player player = client.getLocalPlayer();
 		if (player == null)
 		{
@@ -502,7 +506,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			// A book where the layout says: remember the layout as current as of now.
 			layoutMemory.confirm(client.getWorld(), solved.id(), System.currentTimeMillis());
-			saveLayoutMemory();
+			saveLayoutMemory(false);
 		}
 	}
 
@@ -520,9 +524,17 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 	}
 
-	private void saveLayoutMemory()
+	/**
+	 * Writes the layout memory to the config if it's due (see {@link LayoutMemory#needsSave}), or if
+	 * {@code flush} and anything is unsaved, e.g. on logout.
+	 */
+	private void saveLayoutMemory(boolean flush)
 	{
-		configManager.setConfiguration(FastArceuusLibraryConfig.GROUP, LAYOUT_MEMORY_KEY, layoutMemory.serialize());
+		long now = System.currentTimeMillis();
+		if (layoutMemory.needsSave(now) || (flush && layoutMemory.hasUnsaved()))
+		{
+			configManager.setConfiguration(FastArceuusLibraryConfig.GROUP, LAYOUT_MEMORY_KEY, layoutMemory.save(now));
+		}
 	}
 
 	private void updateInventory()

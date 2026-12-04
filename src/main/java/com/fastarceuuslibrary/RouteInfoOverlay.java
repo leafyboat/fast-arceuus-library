@@ -86,7 +86,10 @@ class RouteInfoOverlay extends OverlayPanel
 		}
 		else if (req != null && reqCustomer != null)
 		{
-			line("Request", req.getShortName() + " for " + shortName(reqCustomer), held ? GOOD : Color.WHITE);
+			// Book and customer on separate lines: together they're too wide for the panel and wrap.
+			Color c = held ? GOOD : Color.WHITE;
+			line("Request", req.getShortName(), c);
+			line("For", shortName(reqCustomer), c);
 		}
 		else
 		{
@@ -143,7 +146,7 @@ class RouteInfoOverlay extends OverlayPanel
 				break;
 		}
 
-		// One line for the trip as a whole: how many books, where it ends, and how long it takes.
+		// The trip as a whole: how many books, where it ends, and how long it takes.
 		int books = 0;
 		for (Plan.Stop s : stops)
 		{
@@ -158,7 +161,8 @@ class RouteInfoOverlay extends OverlayPanel
 		}
 		else if (plan.getReason() == Plan.Reason.NEXT_CUSTOMER && books > 0)
 		{
-			line("Lap", count + ", ask " + shortName(end.getCustomer()) + eta, Color.YELLOW);
+			line("Lap", count + eta, Color.YELLOW);
+			line("Then ask", shortName(end.getCustomer()), Color.YELLOW);
 		}
 
 		if (!config.showFullRoute())
@@ -178,7 +182,11 @@ class RouteInfoOverlay extends OverlayPanel
 			List<Plan.Stop> f = plan.getFollowUp();
 			Plan.Stop ask = f.get(f.size() - 1);
 			int restock = f.size() - 1;
-			line("Then", (restock > 0 ? "restock " + restock + ", " : "") + "ask " + shortName(ask.getCustomer()), MUTED);
+			if (restock > 0)
+			{
+				line("Then restock", restock + (restock == 1 ? " book" : " books"), MUTED);
+			}
+			line("Then ask", shortName(ask.getCustomer()), MUTED);
 		}
 	}
 

@@ -67,6 +67,41 @@ public class LayoutMemoryTest
 	}
 
 	@Test
+	public void reconfirmationsAreSavedAtMostOncePerMinute()
+	{
+		LayoutMemory m = new LayoutMemory();
+		assertFalse(m.needsSave(T0));
+
+		// A newly found layout is saved straight away.
+		m.confirm(330, 7, T0);
+		assertTrue(m.needsSave(T0));
+		m.save(T0);
+		assertFalse(m.hasUnsaved());
+
+		// Finding more books in it only updates the time, which can wait a minute.
+		m.confirm(330, 7, T0 + 20_000);
+		assertTrue(m.hasUnsaved());
+		assertFalse(m.needsSave(T0 + 20_000));
+		assertFalse(m.needsSave(T0 + 59_000));
+		assertTrue(m.needsSave(T0 + 60_000));
+		m.save(T0 + 60_000);
+
+		// A different layout or a shuffle doesn't wait.
+		m.confirm(330, 8, T0 + 61_000);
+		assertTrue(m.needsSave(T0 + 61_000));
+		m.save(T0 + 61_000);
+		m.shuffled(330, T0 + 62_000);
+		assertTrue(m.needsSave(T0 + 62_000));
+		m.save(T0 + 62_000);
+		m.confirm(301, 5, T0 + 63_000);
+		assertTrue(m.needsSave(T0 + 63_000));
+
+		// Restoring from the config starts clean.
+		m.restore(m.serialize());
+		assertFalse(m.hasUnsaved());
+	}
+
+	@Test
 	public void serializeRoundTripAndLimits()
 	{
 		LayoutMemory m = new LayoutMemory();
