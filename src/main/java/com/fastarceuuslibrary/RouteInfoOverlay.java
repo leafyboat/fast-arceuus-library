@@ -46,40 +46,55 @@ class RouteInfoOverlay extends OverlayPanel
 		RouteService.Snapshot snap = plugin.getRouteService().getSnapshot();
 		panelComponent.getChildren().add(TitleComponent.builder().text("Arceuus Library").build());
 
-		if (snap.getLayout() == null)
+		boolean layoutKnown = snap.getLayout() != null;
+		if (!layoutKnown)
 		{
 			int left = plugin.getTracker().candidateCount();
 			line("Layout", left == LibraryData.LAYOUT_COUNT ? "unknown" : left + " possible", Color.WHITE);
-			line("", "Search bookcases to locate books", MUTED);
-			return super.render(g);
 		}
-
-		switch (snap.getStatus())
+		else
 		{
-			case SOLVING:
-				line("Layout", "found, optimising...", Color.YELLOW);
-				break;
-			case FAILED:
-				line("Layout", "found (optimiser failed)", Color.RED);
-				break;
-			default:
-				line("Layout", "found", GOOD);
+			switch (snap.getStatus())
+			{
+				case SOLVING:
+					line("Layout", "found, optimising...", Color.YELLOW);
+					break;
+				case FAILED:
+					line("Layout", "found (optimiser failed)", Color.RED);
+					break;
+				default:
+					line("Layout", "found", GOOD);
+			}
 		}
 
 		Book req = plugin.getRequestBook();
 		Customer reqCustomer = plugin.getRequestCustomer();
 		RequestTracker requests = plugin.getRequests();
+		boolean held = req != null && (plugin.getInventoryMask() & req.bit()) != 0;
 		if (!requests.isKnown())
 		{
 			line("Request", "unknown", Color.YELLOW);
-			line("", "Talk to " + names(requests.candidates()) + " to check", Color.YELLOW);
+			note("Talk to " + names(requests.candidates()) + " to check your request", Color.YELLOW);
 		}
 		else if (req != null && reqCustomer != null)
 		{
-			boolean held = (plugin.getInventoryMask() & req.bit()) != 0;
 			line("Request", req.getShortName() + " for " + shortName(reqCustomer), held ? GOOD : Color.WHITE);
 		}
+		else
+		{
+			line("Request", "none", MUTED);
+		}
 		line("Books held", Integer.bitCount(plugin.getInventoryMask() & Book.ALL_REQUESTABLE) + " / " + Book.REQUESTABLE_COUNT, Color.WHITE);
+
+		if (!layoutKnown)
+		{
+			if (requests.isKnown() && held)
+			{
+				note("Deliver it to " + shortName(reqCustomer), GOOD);
+			}
+			note("Search bookcases to locate the books", MUTED);
+			return super.render(g);
+		}
 
 		Plan plan = snap.getPlan();
 		describe(plan);
@@ -188,6 +203,12 @@ class RouteInfoOverlay extends OverlayPanel
 	private static String shortName(Customer c)
 	{
 		return c == Customer.GRACKLEBONE ? "Gracklebone" : c.getDisplayName();
+	}
+
+	/** A full-width line of text. */
+	private void note(String text, Color color)
+	{
+		panelComponent.getChildren().add(LineComponent.builder().left(text).leftColor(color).build());
 	}
 
 	private void line(String left, String right, Color color)

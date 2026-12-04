@@ -58,6 +58,10 @@ class RouteOverlay extends Overlay
 		}
 		WorldView wv = client.getTopLevelWorldView();
 		int plane = wv.getPlane();
+		if (!plugin.getRequests().isKnown() && plane == 0)
+		{
+			renderRequestCheck(g, plugin.getRequests().candidates());
+		}
 		RouteService.Snapshot snap = plugin.getRouteService().getSnapshot();
 		Layout layout = snap.getLayout();
 		if (layout == null || snap.getGraph() == null)
@@ -113,10 +117,6 @@ class RouteOverlay extends Overlay
 		{
 			Color c = i == 0 ? config.nextColor() : config.routeColor();
 			drawStop(g, wv, plane, stops.get(i), c, (i + 1) + ". " + label(stops.get(i)));
-		}
-		if (plan.getReason() == Plan.Reason.UNKNOWN_REQUEST && plane == 0)
-		{
-			renderRequestCheck(g, plugin.getRequests().candidates());
 		}
 		return null;
 	}
