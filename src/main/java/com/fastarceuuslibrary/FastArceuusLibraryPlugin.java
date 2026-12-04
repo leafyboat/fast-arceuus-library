@@ -5,6 +5,7 @@ import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.LayoutTracker;
 import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.plan.Plan;
@@ -15,8 +16,6 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.inject.Inject;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -48,6 +47,7 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -60,8 +60,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 )
 public class FastArceuusLibraryPlugin extends Plugin
 {
-	private static final Pattern BOOK_EXTRACTOR = Pattern.compile("'<col=0000ff>(.*)</col>'");
-	private static final Pattern TAG_MATCHER = Pattern.compile("(<[^>]*>)");
+	/** RS-profile config key holding {@link RequestTracker#serialize()}. */
+	private static final String REQUEST_STATE_KEY = "requestState";
 	private static final String NOTHING_FOUND = "You don't find anything useful here.";
 	private static final String BOOKS_SHIFTED = "You hear the shifting of books due to a mysterious force";
 
@@ -73,6 +73,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 
 	@Inject
 	private OverlayManager overlayManager;
+
+	@Inject
+	private ConfigManager configManager;
 
 	@Inject
 	@Getter(AccessLevel.PACKAGE)
@@ -100,10 +103,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Getter(AccessLevel.PACKAGE)
 	private int inventoryMask;
 	@Getter(AccessLevel.PACKAGE)
-	private Customer requestCustomer;
-	@Getter(AccessLevel.PACKAGE)
-	private Book requestBook;
-	private Customer lastHelped;
+	private final RequestTracker requests = new RequestTracker();
+	private String savedRequestState;
 	private WorldPoint lastBookcaseClick;
 	private WorldPoint lastBookcaseAnimatedOn;
 	private String lastDialogKey;
@@ -148,6 +149,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				updateInventory();
+				loadRequests();
 			}
 		});
 	}
@@ -161,9 +163,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 		routeService.shutdown();
 		tracker.reset();
 		customerNpcs.clear();
-		requestCustomer = null;
-		requestBook = null;
-		lastHelped = null;
+		requests.reset();
+		savedRequestState = null;
 		lastBookcaseClick = null;
 		lastBookcaseAnimatedOn = null;
 		lastDialogKey = null;
@@ -199,15 +200,18 @@ public class FastArceuusLibraryPlugin extends Plugin
 			int world = client.getWorld();
 			if (lastWorld != -1 && world != lastWorld)
 			{
-				// Book locations differ between worlds.
+				// Book locations differ between worlds; the request belongs to the player and carries over.
 				tracker.reset();
-				requestCustomer = null;
-				requestBook = null;
-				lastHelped = null;
 			}
 			lastWorld = world;
 			dirty = true;
 		}
+	}
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		loadRequests();
 	}
 
 	@Subscribe
@@ -368,35 +372,47 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 		lastDialogKey = key;
 
-		Matcher m = BOOK_EXTRACTOR.matcher(text);
-		if (m.find())
+		String before = requests.serialize();
+		RequestTracker.Line line = requests.onDialogue(customer, text);
+		log.debug("{} says ({}): {}", customer, line, RequestTracker.plainText(text));
+		if (line == RequestTracker.Line.DELIVERED)
 		{
-			String name = TAG_MATCHER.matcher(m.group(1).replace("<br>", " ")).replaceAll("");
-			Book book = Book.byDialogName(name);
-			if (book == null)
-			{
-				log.debug("Unrecognised library book '{}'", name);
-				return;
-			}
-			requestCustomer = customer;
-			requestBook = book;
-			dirty = true;
-		}
-		else if (text.contains("You can have this other book") || text.contains("please accept a token of my thanks.")
-			|| text.contains("Thanks, I'll get on with reading it."))
-		{
-			requestCustomer = null;
-			requestBook = null;
-			lastHelped = customer;
 			recordDelivery();
-			dirty = true;
 		}
-		else if (text.contains("for finding my book") || text.contains("for finding the book"))
+		if (!before.equals(requests.serialize()))
 		{
-			// Spoken by the customer helped most recently; they won't give a new request yet.
-			lastHelped = customer;
 			dirty = true;
+			saveRequests();
 		}
+	}
+
+	private void loadRequests()
+	{
+		String saved = configManager.getRSProfileConfiguration(FastArceuusLibraryConfig.GROUP, REQUEST_STATE_KEY);
+		requests.restore(saved);
+		savedRequestState = requests.serialize();
+		log.debug("Restored request state {}", savedRequestState);
+		dirty = true;
+	}
+
+	private void saveRequests()
+	{
+		String state = requests.serialize();
+		if (!state.equals(savedRequestState))
+		{
+			savedRequestState = state;
+			configManager.setRSProfileConfiguration(FastArceuusLibraryConfig.GROUP, REQUEST_STATE_KEY, state);
+		}
+	}
+
+	Book getRequestBook()
+	{
+		return requests.isKnown() ? requests.getRequestBook() : null;
+	}
+
+	Customer getRequestCustomer()
+	{
+		return requests.isKnown() ? requests.getRequestCustomer() : null;
 	}
 
 	private void recordDelivery()
@@ -471,13 +487,17 @@ public class FastArceuusLibraryPlugin extends Plugin
 
 	private PlayerState playerState(int node)
 	{
-		int request = requestBook != null && requestBook.isRequestable() ? requestBook.ordinal() : -1;
+		Book book = requests.getRequestBook();
+		Customer customer = requests.getRequestCustomer();
+		boolean has = book != null && customer != null && book.isRequestable();
+		Customer last = requests.getLastHelped();
 		return new PlayerState(
 			node,
 			inventoryMask & Book.ALL_REQUESTABLE,
-			request >= 0 && requestCustomer != null ? requestCustomer.ordinal() : -1,
-			request >= 0 && requestCustomer != null ? request : -1,
-			lastHelped == null ? -1 : lastHelped.ordinal());
+			has ? customer.ordinal() : -1,
+			has ? book.ordinal() : -1,
+			last == null ? -1 : last.ordinal(),
+			requests.isKnown() ? 0 : requests.candidates());
 	}
 
 	private static int[] computePlayerLeg(RouteService.Snapshot snapshot, int node)

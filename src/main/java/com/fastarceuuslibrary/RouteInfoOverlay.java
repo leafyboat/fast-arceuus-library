@@ -3,6 +3,7 @@ package com.fastarceuuslibrary;
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.plan.Plan;
 import com.fastarceuuslibrary.core.solver.Solution;
 import java.awt.Color;
@@ -67,7 +68,13 @@ class RouteInfoOverlay extends OverlayPanel
 
 		Book req = plugin.getRequestBook();
 		Customer reqCustomer = plugin.getRequestCustomer();
-		if (req != null && reqCustomer != null)
+		RequestTracker requests = plugin.getRequests();
+		if (!requests.isKnown())
+		{
+			line("Request", "unknown", Color.YELLOW);
+			line("", "Talk to " + names(requests.candidates()) + " to check", Color.YELLOW);
+		}
+		else if (req != null && reqCustomer != null)
 		{
 			boolean held = (plugin.getInventoryMask() & req.bit()) != 0;
 			line("Request", req.getShortName() + " for " + shortName(reqCustomer), held ? GOOD : Color.WHITE);
@@ -155,6 +162,27 @@ class RouteInfoOverlay extends OverlayPanel
 			default:
 				return "top";
 		}
+	}
+
+	private static String names(int customerMask)
+	{
+		StringBuilder sb = new StringBuilder();
+		int n = Integer.bitCount(customerMask);
+		int seen = 0;
+		for (Customer c : Customer.values())
+		{
+			if ((customerMask & (1 << c.ordinal())) == 0)
+			{
+				continue;
+			}
+			if (seen > 0)
+			{
+				sb.append(seen == n - 1 ? " or " : ", ");
+			}
+			sb.append(shortName(c));
+			seen++;
+		}
+		return sb.toString();
 	}
 
 	private static String shortName(Customer c)

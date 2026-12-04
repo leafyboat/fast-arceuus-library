@@ -117,6 +117,17 @@ public class PlannerTest
 	}
 
 	@Test
+	public void unknownRequestGivesNoRoute()
+	{
+		Planner planner = new Planner(graph, layout, costs, solution);
+		int villiaOrSam = (1 << Customer.VILLIA.ordinal()) | (1 << Customer.SAM.ordinal());
+		Plan plan = planner.plan(new PlayerState(-1, 0, -1, -1, -1, villiaOrSam));
+		assertEquals(Plan.Reason.UNKNOWN_REQUEST, plan.getReason());
+		assertTrue(plan.getStops().isEmpty());
+		assertTrue(plan.getFollowUp().isEmpty());
+	}
+
+	@Test
 	public void heuristicFallbackCollectsEverythingMissing()
 	{
 		Planner planner = new Planner(graph, layout, costs, null);

@@ -2,6 +2,7 @@ package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.plan.Plan;
@@ -113,7 +114,35 @@ class RouteOverlay extends Overlay
 			Color c = i == 0 ? config.nextColor() : config.routeColor();
 			drawStop(g, wv, plane, stops.get(i), c, (i + 1) + ". " + label(stops.get(i)));
 		}
+		if (plan.getReason() == Plan.Reason.UNKNOWN_REQUEST && plane == 0)
+		{
+			renderRequestCheck(g, plugin.getRequests().candidates());
+		}
 		return null;
+	}
+
+	/** Highlights the customers who might be waiting on a book we haven't seen requested. */
+	private void renderRequestCheck(Graphics2D g, int candidates)
+	{
+		String text = Integer.bitCount(candidates) == 1 ? "Check request" : "Your customer?";
+		for (NPC npc : plugin.getCustomerNpcsView())
+		{
+			Customer c = Customer.byNpcId(npc.getId());
+			if (c == null || (candidates & (1 << c.ordinal())) == 0)
+			{
+				continue;
+			}
+			Polygon poly = npc.getCanvasTilePoly();
+			if (poly != null)
+			{
+				OverlayUtil.renderPolygon(g, poly, config.nextColor());
+			}
+			Point textLoc = npc.getCanvasTextLocation(g, text, npc.getLogicalHeight() + 40);
+			if (textLoc != null)
+			{
+				OverlayUtil.renderTextLocation(g, textLoc, text, config.nextColor());
+			}
+		}
 	}
 
 	private static String label(Plan.Stop s)

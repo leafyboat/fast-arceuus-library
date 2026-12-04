@@ -42,6 +42,11 @@ public final class Planner
 
 	public Plan plan(PlayerState st)
 	{
+		if (!st.isRequestKnown())
+		{
+			// Routing to a new customer would be wrong if a request already exists; let the player check first.
+			return new Plan(Plan.Reason.UNKNOWN_REQUEST, Collections.emptyList(), Collections.emptyList(), 0, solution != null);
+		}
 		int s = st.getInventory() & FULL;
 		if (st.hasRequest())
 		{

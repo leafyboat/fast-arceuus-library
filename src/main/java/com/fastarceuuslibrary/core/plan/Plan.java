@@ -44,7 +44,9 @@ public final class Plan
 		/** Requested book is missing: fetch it (plus extras) and deliver. */
 		FETCH,
 		/** No request: go and ask the next customer, possibly restocking first. */
-		NEXT_CUSTOMER
+		NEXT_CUSTOMER,
+		/** A request may exist that we haven't seen: talk to a customer to find out. No route. */
+		UNKNOWN_REQUEST
 	}
 
 	private final Reason reason;
