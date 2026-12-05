@@ -95,8 +95,9 @@ builds at once.
   their source in `docs/research/game-mechanics.md`, and dated progress in `docs/logbook.md`.
   Update the README and docs in the same commit as the change they describe.
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
-- You may commit and push to `main` without asking, once tests pass. Never commit secrets, logs or
-  `build/`.
+- Every change goes through a pull request: commit on a branch, push it and open a PR into `main`
+  once tests pass. The owner reviews and merges. Never push to `main` directly, even though the
+  owner's credentials can bypass the pull-request rule. Never commit secrets, logs or `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
   with a new commit and a new tag. Pull requests are required for anyone but the owner.
