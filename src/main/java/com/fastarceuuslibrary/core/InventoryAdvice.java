@@ -118,6 +118,48 @@ public final class InventoryAdvice
 		return fallback;
 	}
 
+	/**
+	 * Keeps the suggested potion highlighted until it's drunk. Without this the highlight blinks as
+	 * run energy hovers around the threshold: it drains while running and regenerates while searching.
+	 */
+	public static final class PotionLatch
+	{
+		/** Energy regained (units) that releases the latch even if the highlighted item wasn't touched. */
+		static final int RELEASE_GAIN = 1000;
+
+		private int slot = -1;
+		private int item;
+		private int energyAtLatch;
+
+		/** The slot to highlight now, or -1. Same arguments as {@link #potionToDrink}. */
+		public int update(int[] items, int energy, boolean staminaActive, int thresholdPercent)
+		{
+			if (slot >= 0)
+			{
+				boolean untouched = slot < items.length && items[slot] == item;
+				// A dose from another slot, or a long rest, also counts as having had a drink.
+				if (untouched && energy < energyAtLatch + RELEASE_GAIN)
+				{
+					return slot;
+				}
+				slot = -1;
+			}
+			int pick = potionToDrink(items, energy, staminaActive, thresholdPercent);
+			if (pick >= 0)
+			{
+				slot = pick;
+				item = items[pick];
+				energyAtLatch = energy;
+			}
+			return pick;
+		}
+
+		public void reset()
+		{
+			slot = -1;
+		}
+	}
+
 	private static int fewestDoses(int[] items, Potion kind)
 	{
 		int best = -1;
@@ -135,24 +177,24 @@ public final class InventoryAdvice
 	{
 		/** Keep the reward books for later. */
 		NONE,
-		/** Running a long way: read them on the way, it costs no time. */
-		ON_THE_RUN,
+		/** Out fetching books: read them while running between bookcases, it costs no time. */
+		ON_TRIP,
 		/** Not enough free slots for the books still to collect: read some now. */
 		NEED_SPACE
 	}
 
 	/**
 	 * Whether to read reward books now. Reading takes about two ticks per book and doesn't stop you
-	 * running, so the free time is a long run: click where you're going, then read on the way.
+	 * running, so the free time is a trip out to the bookcases. Short hops between customers aren't
+	 * worth it. The trip starts when the route has a bookcase to search and ends at the next customer,
+	 * so the highlight stays on for the whole trip instead of blinking with each leg.
 	 *
 	 * @param rewardBooks    Books of Arcane Knowledge held
 	 * @param freeSlots      empty inventory slots
 	 * @param booksToCollect books the current route still picks up
-	 * @param moving         the player is on the move
-	 * @param tilesLeft      running distance to the next stop (half-ticks, i.e. tiles at a run)
-	 * @param minTiles       only suggest reading on the run with at least this far to go
+	 * @param onTrip         the player is out fetching books (see above)
 	 */
-	public static Reading reading(int rewardBooks, int freeSlots, int booksToCollect, boolean moving, int tilesLeft, int minTiles)
+	public static Reading reading(int rewardBooks, int freeSlots, int booksToCollect, boolean onTrip)
 	{
 		if (rewardBooks <= 0)
 		{
@@ -162,6 +204,6 @@ public final class InventoryAdvice
 		{
 			return Reading.NEED_SPACE;
 		}
-		return moving && tilesLeft >= minTiles ? Reading.ON_THE_RUN : Reading.NONE;
+		return onTrip ? Reading.ON_TRIP : Reading.NONE;
 	}
 }

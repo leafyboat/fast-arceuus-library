@@ -10,7 +10,6 @@ import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
-import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.plan.Plan;
 import com.fastarceuuslibrary.core.plan.PlayerState;
 import com.google.inject.Provides;
@@ -18,7 +17,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import javax.inject.Inject;
 import lombok.AccessLevel;
@@ -130,7 +128,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 	/** Inventory slot of the potion to drink, or -1. */
 	@Getter(AccessLevel.PACKAGE)
 	private volatile int potionSlot = -1;
-	private int lastAdviceNode = -1;
+	private final InventoryAdvice.PotionLatch potionLatch = new InventoryAdvice.PotionLatch();
+	/** Out fetching books: set when the route has a bookcase to search, cleared on talking to a customer. */
+	private boolean onTrip;
 
 	// Session statistics
 	@Getter(AccessLevel.PACKAGE)
@@ -206,9 +206,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		bookcaseHitCounts = new int[0];
 		searchedBookcases = new int[0];
 		inLibrary = false;
-		reading = InventoryAdvice.Reading.NONE;
-		potionSlot = -1;
-		lastAdviceNode = -1;
+		clearInventoryAdvice();
 		deliveries = 0;
 		firstDelivery = null;
 		lastDelivery = null;
@@ -340,9 +338,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 		if (!inLibrary)
 		{
-			reading = InventoryAdvice.Reading.NONE;
-			potionSlot = -1;
-			lastAdviceNode = -1;
+			clearInventoryAdvice();
 			return;
 		}
 
@@ -353,16 +349,12 @@ public class FastArceuusLibraryPlugin extends Plugin
 			dirty = true;
 		}
 		flush();
-		updateInventoryAdvice(nodeOf(loc));
+		updateInventoryAdvice();
 	}
 
 	/** Decides whether to highlight reward books and which potion to drink (see {@link InventoryAdvice}). */
-	private void updateInventoryAdvice(int node)
+	private void updateInventoryAdvice()
 	{
-		boolean moved = lastAdviceNode >= 0 && node != lastAdviceNode;
-		lastAdviceNode = node;
-		boolean moving = moved || client.getLocalDestinationLocation() != null;
-
 		ItemContainer inv = client.getItemContainer(InventoryID.INV);
 		Item[] items = inv == null ? new Item[0] : inv.getItems();
 		int[] ids = new int[items.length];
@@ -375,27 +367,34 @@ public class FastArceuusLibraryPlugin extends Plugin
 			rewards += ids[i] == InventoryAdvice.REWARD_BOOK ? 1 : 0;
 		}
 
-		// How many books this trip still picks up, and how far it is to the next stop.
-		RouteService.Snapshot snap = routeService.getSnapshot();
-		List<Plan.Stop> stops = snap.getPlan().getStops();
+		// Books the route still picks up; a trip starts with the first bookcase to search for a book.
 		int toCollect = 0;
-		for (Plan.Stop s : stops)
+		for (Plan.Stop s : routeService.getSnapshot().getPlan().getStops())
 		{
 			toCollect += s.isBookcase() ? 1 : 0;
-		}
-		int tilesLeft = 0;
-		if (!stops.isEmpty() && snap.getGraph() != null && node >= 0)
-		{
-			int d = RouteService.fieldFor(snap.getGraph(), stops.get(0)).distance(node);
-			tilesLeft = d >= NavGraph.INF ? 0 : d;
+			onTrip |= s.getType() == Plan.StopType.SEARCH;
 		}
 
 		reading = config.highlightRewardBooks()
-			? InventoryAdvice.reading(rewards, InventoryAdvice.INVENTORY_SIZE - used, toCollect, moving, tilesLeft, config.readOnRunTiles())
+			? InventoryAdvice.reading(rewards, InventoryAdvice.INVENTORY_SIZE - used, toCollect, onTrip)
 			: InventoryAdvice.Reading.NONE;
-		potionSlot = config.highlightPotions()
-			? InventoryAdvice.potionToDrink(ids, client.getEnergy(), client.getVarbitValue(VarbitID.STAMINA_ACTIVE) == 1, config.drinkBelow())
-			: -1;
+		if (config.highlightPotions())
+		{
+			potionSlot = potionLatch.update(ids, client.getEnergy(), client.getVarbitValue(VarbitID.STAMINA_ACTIVE) == 1, config.drinkBelow());
+		}
+		else
+		{
+			potionLatch.reset();
+			potionSlot = -1;
+		}
+	}
+
+	private void clearInventoryAdvice()
+	{
+		reading = InventoryAdvice.Reading.NONE;
+		potionSlot = -1;
+		potionLatch.reset();
+		onTrip = false;
 	}
 
 	/**
@@ -492,6 +491,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 			return;
 		}
 		lastDialogKey = key;
+		// At a customer: any trip out to the bookcases is over.
+		onTrip = false;
 
 		String before = requests.serialize();
 		RequestTracker.Line line = requests.onDialogue(customer, text);

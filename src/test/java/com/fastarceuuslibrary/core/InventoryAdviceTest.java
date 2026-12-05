@@ -65,13 +65,36 @@ public class InventoryAdviceTest
 	}
 
 	@Test
-	public void readOnLongRunsOrForSpace()
+	public void readOnFetchTripsOrForSpace()
 	{
-		assertEquals(Reading.NONE, InventoryAdvice.reading(0, 0, 3, true, 30, 8));
-		assertEquals(Reading.ON_THE_RUN, InventoryAdvice.reading(4, 10, 3, true, 8, 8));
-		assertEquals(Reading.NONE, InventoryAdvice.reading(4, 10, 3, true, 7, 8));
-		assertEquals(Reading.NONE, InventoryAdvice.reading(4, 10, 3, false, 30, 8));
-		assertEquals(Reading.NEED_SPACE, InventoryAdvice.reading(4, 2, 3, false, 0, 8));
-		assertEquals(Reading.ON_THE_RUN, InventoryAdvice.reading(4, 3, 3, true, 20, 8));
+		assertEquals(Reading.NONE, InventoryAdvice.reading(0, 0, 3, true));
+		assertEquals(Reading.ON_TRIP, InventoryAdvice.reading(4, 10, 3, true));
+		assertEquals(Reading.NONE, InventoryAdvice.reading(4, 10, 3, false));
+		assertEquals(Reading.NEED_SPACE, InventoryAdvice.reading(4, 2, 3, false));
+		assertEquals(Reading.ON_TRIP, InventoryAdvice.reading(4, 3, 3, true));
+	}
+
+	@Test
+	public void potionStaysHighlightedUntilDrunk()
+	{
+		InventoryAdvice.PotionLatch latch = new InventoryAdvice.PotionLatch();
+		int[] items = inv(ItemID._4DOSE2ENERGY, ItemID._2DOSE2ENERGY);
+		assertEquals(-1, latch.update(items, 3100, false, 30));
+		assertEquals(1, latch.update(items, 2950, false, 30));
+		// Regenerating back over the threshold while searching doesn't switch it off.
+		assertEquals(1, latch.update(items, 3050, false, 30));
+		assertEquals(1, latch.update(items, 2990, false, 30));
+		// Drinking from it changes the item: released, and nothing more needed.
+		items[1] = ItemID._1DOSE2ENERGY;
+		assertEquals(-1, latch.update(items, 4950, false, 30));
+		// Still low after a dose: highlighted again, the fewest doses first.
+		assertEquals(1, latch.update(items, 2000, false, 30));
+		// Drinking from another slot instead also releases it.
+		items[0] = ItemID._3DOSE2ENERGY;
+		assertEquals(-1, latch.update(items, 4000, false, 30));
+		// Moving the potion to another slot re-picks.
+		assertEquals(1, latch.update(items, 2500, false, 30));
+		int[] moved = inv(ItemID._1DOSE2ENERGY, ItemID._3DOSE2ENERGY);
+		assertEquals(0, latch.update(moved, 2500, false, 30));
 	}
 }

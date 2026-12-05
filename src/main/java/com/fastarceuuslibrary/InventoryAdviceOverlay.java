@@ -1,28 +1,31 @@
 package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.InventoryAdvice;
-import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.Stroke;
+import java.awt.image.BufferedImage;
 import javax.inject.Inject;
 import net.runelite.api.widgets.WidgetItem;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 
-/** Boxes the reward books to read and the potion to drink, when the plugin says it's time. */
+/**
+ * Outlines the reward books to read and the potion to drink, when the plugin says it's time. The
+ * outline follows the item's own sprite (like Inventory Tags), so it lines up with the item and
+ * doesn't tint it.
+ */
 class InventoryAdviceOverlay extends WidgetItemOverlay
 {
-	private static final Stroke STROKE = new BasicStroke(2f);
-
 	private final FastArceuusLibraryPlugin plugin;
 	private final FastArceuusLibraryConfig config;
+	private final ItemManager itemManager;
 
 	@Inject
-	InventoryAdviceOverlay(FastArceuusLibraryPlugin plugin, FastArceuusLibraryConfig config)
+	InventoryAdviceOverlay(FastArceuusLibraryPlugin plugin, FastArceuusLibraryConfig config, ItemManager itemManager)
 	{
 		this.plugin = plugin;
 		this.config = config;
+		this.itemManager = itemManager;
 		showOnInventory();
 	}
 
@@ -40,14 +43,8 @@ class InventoryAdviceOverlay extends WidgetItemOverlay
 		{
 			return;
 		}
+		BufferedImage outline = itemManager.getItemOutline(itemId, item.getQuantity(), config.inventoryHighlightColor());
 		Rectangle r = item.getCanvasBounds();
-		Color c = config.inventoryHighlightColor();
-		Stroke old = g.getStroke();
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), c.getAlpha() / 5));
-		g.fill(r);
-		g.setColor(c);
-		g.setStroke(STROKE);
-		g.drawRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
-		g.setStroke(old);
+		g.drawImage(outline, r.x, r.y, null);
 	}
 }

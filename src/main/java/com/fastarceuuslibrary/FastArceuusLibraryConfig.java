@@ -199,7 +199,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "highlightRewardBooks",
 		name = "Highlight reward books",
-		description = "Highlight your Books of Arcane Knowledge when it's a good time to read them: on a long run (click where you're going, then read on the way), or when you need the inventory space",
+		description = "Outline your Books of Arcane Knowledge while you're out fetching books, from the first bookcase until you next talk to a customer: read them as you run, it costs no time. Also when you need the inventory space for the books still to collect",
 		section = inventorySection,
 		position = 0
 	)
@@ -208,25 +208,12 @@ public interface FastArceuusLibraryConfig extends Config
 		return true;
 	}
 
-	@Range(min = 1, max = 60)
-	@ConfigItem(
-		keyName = "readOnRunTiles",
-		name = "Read on runs of (tiles)",
-		description = "Highlight reward books while you're moving and at least this many tiles of running from the next stop. Each book takes about two ticks (four tiles) to read",
-		section = inventorySection,
-		position = 1
-	)
-	default int readOnRunTiles()
-	{
-		return 8;
-	}
-
 	@ConfigItem(
 		keyName = "highlightPotions",
 		name = "Highlight energy potions",
-		description = "Highlight the stamina, super energy or energy potion to drink when your run energy is low. A stamina potion comes first if its effect has run out; otherwise the biggest restore that won't go over 100%, with the fewest doses left",
+		description = "Outline the stamina, super energy or energy potion to drink when your run energy is low, until you drink it. A stamina potion comes first if its effect has run out; otherwise the biggest restore that won't go over 100%, with the fewest doses left",
 		section = inventorySection,
-		position = 2
+		position = 1
 	)
 	default boolean highlightPotions()
 	{
@@ -237,9 +224,9 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "drinkBelow",
 		name = "Drink below (%)",
-		description = "Highlight a potion when run energy is below this. Drinking late wastes nothing, as long as you don't run out",
+		description = "Outline a potion when run energy drops below this. Drinking late wastes nothing, as long as you don't run out",
 		section = inventorySection,
-		position = 3
+		position = 2
 	)
 	default int drinkBelow()
 	{
@@ -250,9 +237,9 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "inventoryHighlightColor",
 		name = "Highlight colour",
-		description = "Colour of the box around reward books and potions",
+		description = "Colour of the outline around reward books and potions",
 		section = inventorySection,
-		position = 4
+		position = 3
 	)
 	default Color inventoryHighlightColor()
 	{
