@@ -154,7 +154,7 @@ public final class SearchGuide
 			{
 				best = Math.min(best, dist[t]);
 			}
-			travel[slot] = best;
+			travel[slot] = NavGraph.wholeTicks(best);
 		}
 		return travel;
 	}

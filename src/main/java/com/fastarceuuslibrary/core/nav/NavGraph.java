@@ -11,10 +11,21 @@ import java.util.List;
  * tile, how long it takes to reach the nearest target and which tile to step to next. One search per
  * target therefore answers "how far is it from anywhere to here", which is what both the solver and
  * the overlay need.
+ * <p>
+ * The game moves the player once per tick, two tiles when running, so a run of an odd number of tiles
+ * ends on a whole tick, not half way through one. Each run is therefore rounded up to whole ticks:
+ * where it reaches a transport (here) and where it reaches its target ({@link DistanceField}).
+ * Rounding up never reorders two times, so the search stays exact.
  */
 public final class NavGraph
 {
 	public static final int INF = Integer.MAX_VALUE / 4;
+
+	/** Half-ticks rounded up to a whole tick; {@link #INF} stays INF. */
+	public static int wholeTicks(int halfTicks)
+	{
+		return halfTicks >= INF ? INF : halfTicks + (halfTicks & 1);
+	}
 
 	private static final int SIZE = CollisionGrid.SIZE;
 	private static final int PLANE_NODES = SIZE * SIZE;
@@ -166,12 +177,16 @@ public final class NavGraph
 	/**
 	 * Forwards Dijkstra from one tile.
 	 *
-	 * @return time (half-ticks) from {@code source} to every tile, or {@link #INF} where unreachable
+	 * @return time (half-ticks, in whole ticks) from {@code source} to every tile, or {@link #INF} where unreachable
 	 */
 	public int[] distancesFrom(int source)
 	{
 		int[] dist = new int[NODE_COUNT];
 		dijkstra(new int[]{source}, outbound, dist, new int[NODE_COUNT]);
+		for (int i = 0; i < NODE_COUNT; i++)
+		{
+			dist[i] = wholeTicks(dist[i]);
+		}
 		return dist;
 	}
 
@@ -235,7 +250,7 @@ public final class NavGraph
 				for (int i = 0; i < tin.length; i += 2)
 				{
 					int u = tin[i];
-					int nd = d + tin[i + 1];
+					int nd = wholeTicks(d) + tin[i + 1];
 					if (nd < dist[u])
 					{
 						dist[u] = nd;

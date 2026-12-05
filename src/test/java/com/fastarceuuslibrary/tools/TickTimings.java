@@ -133,7 +133,10 @@ public class TickTimings
 		visits();
 	}
 
-	/** How soon a walk click moves the player: 1 tick if the tick numbers line up as assumed. */
+	/**
+	 * How soon a walk click moves a standing player. RuneLite stamps a click with the tick that
+	 * follows it, so 0 means the click made the next tick and 1 that it just missed it.
+	 */
 	void clickToMove()
 	{
 		for (Ev c : clicks)
@@ -142,11 +145,19 @@ public class TickTimings
 			{
 				continue;
 			}
-			Pos before = at(c.t);
-			Pos next = after(c.t);
-			if (before != null && next != null && next.t - c.t <= IDLE)
+			Pos before = at(c.t - 1);
+			Pos next = null;
+			for (Pos p : pos)
 			{
-				record("walk click -> first step", next.t - c.t);
+				if (p.t >= c.t)
+				{
+					next = p;
+					break;
+				}
+			}
+			if (before != null && before.t <= c.t - 2 && next != null && next.t - c.t <= 3)
+			{
+				record("walk click -> first step, standing", next.t - c.t);
 			}
 		}
 		int steps = 0;

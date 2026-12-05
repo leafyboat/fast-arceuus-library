@@ -1,5 +1,6 @@
 package com.fastarceuuslibrary;
 
+import com.fastarceuuslibrary.core.Timing;
 import java.awt.Color;
 import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
@@ -274,52 +275,52 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "searchTicks",
 		name = "Bookcase search (ticks)",
-		description = "Time lost per bookcase search",
+		description = "Time lost per bookcase search, from reaching it until you can walk on (measured: 3)",
 		section = timingSection,
 		position = 2
 	)
 	default int searchTicks()
 	{
-		return 2;
+		return Timing.SEARCH;
 	}
 
 	@Range(min = 1, max = 6)
 	@ConfigItem(
 		keyName = "stairTicks",
 		name = "Stairs (ticks)",
-		description = "Time to climb a staircase",
+		description = "Time to climb a staircase, from reaching it until you can walk on (measured: 2)",
 		section = timingSection,
 		position = 3
 	)
 	default int stairTicks()
 	{
-		return 2;
+		return Timing.STAIRS;
 	}
 
-	@Range(min = 1, max = 6)
+	@Range(min = 1, max = 12)
 	@ConfigItem(
 		keyName = "railingTicks",
 		name = "Railing jump (ticks)",
-		description = "Time for a railing jump-down",
+		description = "Time for a one-floor railing jump, from reaching the railing until you can walk on (measured: 6). Jumping from the top floor takes 2 more.",
 		section = timingSection,
 		position = 4
 	)
 	default int railingTicks()
 	{
-		return 3;
+		return Timing.RAILING;
 	}
 
 	@Range(min = 0, max = 20)
 	@ConfigItem(
 		keyName = "dialogueTicks",
 		name = "Dialogue per book (ticks)",
-		description = "Asking and delivering overhead per book. Only affects the books/hour estimate, not the route.",
+		description = "Talking per book: a tick per dialogue line, three lines per book (measured: 3). Only affects the books/hour estimate, not the route.",
 		section = timingSection,
 		position = 5
 	)
 	default int dialogueTicks()
 	{
-		return 6;
+		return Timing.DIALOGUE_PER_BOOK;
 	}
 
 	@Range(min = 1, max = 8)

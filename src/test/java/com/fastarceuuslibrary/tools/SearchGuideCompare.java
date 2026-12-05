@@ -6,6 +6,7 @@ import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.LayoutTracker;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.SearchGuide;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.nav.NavGraph;
@@ -24,7 +25,7 @@ import java.util.stream.IntStream;
  */
 public class SearchGuideCompare
 {
-	static final int SEARCH = 4; // half-ticks per search (2 ticks)
+	static final int SEARCH = 2 * Timing.SEARCH; // half-ticks per search
 
 	enum Rule
 	{

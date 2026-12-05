@@ -3,6 +3,7 @@ package com.fastarceuuslibrary.tools;
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.solver.PolicySolver;
@@ -30,8 +31,8 @@ import java.util.regex.Pattern;
 public class PlaylogCheck
 {
 	static final Pattern LINE = Pattern.compile("^\\d{4}-\\d\\d-\\d\\d (\\d\\d):(\\d\\d):(\\d\\d) \\S+ .*Chat message type (\\w+): (.*)$");
-	static final int SEARCH_TICKS = 2;
-	static final int DIALOGUE_TICKS = 6;
+	static final int SEARCH_TICKS = Timing.SEARCH;
+	static final int DIALOGUE_TICKS = Timing.DIALOGUE_PER_BOOK;
 	/** A gap this long between stops (seconds) is a break, not play. */
 	static final int BREAK_SECONDS = 60;
 
@@ -82,7 +83,7 @@ public class PlaylogCheck
 			}
 		}
 
-		LibraryGraph g = LibraryGraph.create(new MovementSettings(true, 2, 3, agility));
+		LibraryGraph g = LibraryGraph.create(new MovementSettings(true, Timing.STAIRS, Timing.RAILING, agility));
 		RouteCosts rc = RouteCosts.build(g, layout, SEARCH_TICKS);
 		TripTable trips = new TripTable(rc);
 		Solution sol = new PolicySolver(trips, 4, 1e-3, () -> false).solve(rc);

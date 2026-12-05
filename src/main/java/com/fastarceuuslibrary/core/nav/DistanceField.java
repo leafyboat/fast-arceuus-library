@@ -12,10 +12,10 @@ public final class DistanceField
 		this.next = next;
 	}
 
-	/** Half-ticks from {@code node} to the nearest target, or {@link NavGraph#INF}. */
+	/** Half-ticks from {@code node} to the nearest target, in whole ticks, or {@link NavGraph#INF}. */
 	public int distance(int node)
 	{
-		return dist[node];
+		return NavGraph.wholeTicks(dist[node]);
 	}
 
 	/** Next tile from {@code node} toward the target, or -1 at a target or when unreachable. */
@@ -32,7 +32,7 @@ public final class DistanceField
 		{
 			best = Math.min(best, dist[n]);
 		}
-		return best;
+		return NavGraph.wholeTicks(best);
 	}
 
 	/** The tile in {@code nodes} closest to the target. */

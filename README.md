@@ -11,7 +11,7 @@ who you last helped) it shows which books to grab, in what order, and when a res
 ## How it works (short version)
 
 1. **Find the layout.** The plugin points at the bookcase whose search narrows the 1,765 possible
-   layouts down most for the walk (about 35 s from scratch on average), until one is left.
+   layouts down most for the walk (about 47 s from scratch on average), until one is left.
 2. **Solve (~2 s, in the background).** It runs an exact Held-Karp route through every subset of the 15
    books plus average-cost policy iteration over 98,304 (customer, inventory) states.
 3. **Guide.** It draws the route on the ground and numbers the bookcases. Re-planning happens instantly
@@ -19,18 +19,44 @@ who you last helped) it shows which books to grab, in what order, and when a res
 4. **Inventory hints.** It boxes your reward books when you're on a long run (read them on the way, it
    costs no time) or need the space, and boxes the right energy potion when your run energy gets low.
 
-Under the model, averaged over 24 sampled layouts:
+## Performance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/strategies-dark.svg">
+  <img alt="Books per hour by strategy, tick-perfect play, Agility 99: this plugin 182, collect every missing book when forced 172, grab books near the requested one 131, fetch only the requested book 110." src="docs/images/strategies-light.svg" width="760">
+</picture>
+
+The books/hour the plugin shows is a **ceiling**: the long-run rate of the optimal route for your
+layout if you play tick-perfectly, so that every click lands on the tick the last action's result
+shows. The action times behind it were measured in game, from the plugin's tick-stamped timing log:
+
+| Action | Tick-perfect time |
+|---|---|
+| Search a bookcase | 3 ticks |
+| Climb stairs | 2 ticks |
+| Railing jump from the middle floor (Agility 52) / the top floor (Agility 62) | 6 / 8 ticks |
+| Talking to customers, per book | 3 ticks (a tick per dialogue line) |
+
+Running covers 2 tiles per tick, and a run always ends on a whole tick. Every strategy below uses the
+same times, averaged over 24 layouts sampled from all 1,765:
 
 | Strategy | Books/hour (Agility 99) | Books/hour (no railings) |
 |---|---|---|
-| Optimal (this plugin) | 177 | 165 |
-| Collect every missing book when forced (perfect route order) | 168 | 157 |
-| Grab books near the requested one | 131 | 117 |
-| Fetch only the requested book | 111 | 100 |
+| Optimal (this plugin) | 182 | 172 |
+| Collect every missing book when forced (perfect route order) | 172 | 163 |
+| Grab books near the requested one | 131 | 119 |
+| Fetch only the requested book | 110 | 101 |
 
-The plugin's routes are 6-7% faster than the common "collect everything" strategy and about 75% faster
-than fetching one book at a time. These figures assume 6 ticks of dialogue per book. See
-[docs/analysis](docs/analysis/) for details.
+Searching and talking cost every strategy the same 6 ticks per book, so the differences are all
+walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agility 99. The routing of
+the Library Autopilot plugin, modelled the same way, comes to 113-152 books/hour
+([details](docs/research/library-autopilot.md)).
+
+**Real play.** Each action takes a human about one tick longer than tick-perfect. In a 55-delivery test
+session the player reached **96% of the ceiling** for the same route and the same requests (170
+against 177 books/hour). Requests are random, so over a session that short the rate can swing about 7%
+either way on luck alone. `tools/PlaylogCheck` compares a session against the model for the requests it
+actually got. See [docs/analysis](docs/analysis/) and [D-017](docs/decisions.md) for the method.
 
 ## Documentation
 
@@ -44,6 +70,8 @@ compliance notes, and a logbook.
 ./gradlew run        # launch RuneLite with the plugin (developer mode)
 ./gradlew analyze    # offline strategy comparison across layouts
 ./gradlew tool -Pmain=SearchGuideCompare -Pargs=7   # compare layout-search rules
+./gradlew tool -Pmain=TickTimings -Pargs="runelite.log"   # action timings from a debug session log
+./gradlew tool -Pmain=StrategyChart                  # redraw the README chart from docs/analysis
 ```
 
 ## Licence

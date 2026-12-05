@@ -2,6 +2,7 @@ package com.fastarceuuslibrary.tools;
 
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.solver.*;
@@ -58,7 +59,7 @@ public class AutopilotCompare
 	{
 		int layouts = Integer.parseInt(a[0]);
 		int threads = Integer.parseInt(a[1]);
-		int searchTicks = 2, dialogue = 6;
+		int searchTicks = Timing.SEARCH, dialogue = Timing.DIALOGUE_PER_BOOK;
 		// Efficient mode: 6 tiles of extra walking (running = 1 tile per half-tick) plus the search itself.
 		int efficient = 6 + 2 * searchTicks;
 		LibraryGraph g = LibraryGraph.create(MovementSettings.defaults());

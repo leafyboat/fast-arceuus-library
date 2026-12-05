@@ -1,7 +1,8 @@
 package com.fastarceuuslibrary.tools;
 
-import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.solver.PolicyEvaluator;
@@ -35,8 +36,8 @@ public class StrategyAnalysis
 		int layouts = 24;
 		int agility = 99;
 		int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
-		int searchTicks = 2;
-		int dialogueTicks = 6;
+		int searchTicks = Timing.SEARCH;
+		int dialogueTicks = Timing.DIALOGUE_PER_BOOK;
 		int simRequests = 200_000;
 		String out = null;
 		for (int i = 0; i < args.length; i++)
@@ -73,7 +74,7 @@ public class StrategyAnalysis
 		}
 		layouts = Math.min(layouts, LibraryData.LAYOUT_COUNT);
 
-		MovementSettings movement = new MovementSettings(true, 2, 3, agility);
+		MovementSettings movement = new MovementSettings(true, Timing.STAIRS, Timing.RAILING, agility);
 		LibraryGraph graph = LibraryGraph.create(movement);
 
 		String[] names = {"Optimal (this plugin)", "Optimal, no proactive laps", "Collect all missing when forced",
@@ -114,10 +115,13 @@ public class StrategyAnalysis
 
 		StringBuilder md = new StringBuilder();
 		md.append(String.format(Locale.ROOT, "# Strategy comparison (agility %d, %d layouts)%n%n", agility, layouts));
-		md.append(String.format(Locale.ROOT, "Assumptions: running, stairs %d ticks, railing jump %d ticks, bookcase search %d ticks, "
-				+ "dialogue %d ticks per book (constant, added to every strategy). Layouts sampled evenly from all %d. "
+		md.append(String.format(Locale.ROOT, "Assumptions: tick-perfect play with the measured action times (`core/Timing`): "
+				+ "running, every run rounded up to whole ticks, stairs %d ticks, railing jump %d ticks (+%d from the top floor), "
+				+ "bookcase search %d ticks, dialogue %d ticks per book (constant, added to every strategy). "
+				+ "Layouts sampled evenly from all %d. "
 				+ "Values are exact long-run averages under the model (`PolicyEvaluator`), not simulations.%n%n",
-			movement.getStairTicks(), movement.getRailingTicks(), searchTicks, dialogueTicks, LibraryData.LAYOUT_COUNT));
+			movement.getStairTicks(), movement.getRailingTicks(), Timing.RAILING_PER_EXTRA_FLOOR, searchTicks, dialogueTicks,
+			LibraryData.LAYOUT_COUNT));
 		md.append("| Strategy | Travel ticks/book (mean) | min | max | Books/hour (mean) | vs optimal |\n");
 		md.append("|---|---|---|---|---|---|\n");
 		double optMean = mean(results.get(names[0]));

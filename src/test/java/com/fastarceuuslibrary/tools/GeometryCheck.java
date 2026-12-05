@@ -2,6 +2,7 @@ package com.fastarceuuslibrary.tools;
 
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.LibraryData;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
@@ -13,7 +14,7 @@ public class GeometryCheck
 	{
 		for (int agility : new int[]{1, 99})
 		{
-			LibraryGraph g = LibraryGraph.create(new MovementSettings(true, 2, 3, agility));
+			LibraryGraph g = LibraryGraph.create(new MovementSettings(true, Timing.STAIRS, Timing.RAILING, agility));
 			DistanceField toGrack = g.fieldToCustomer(Customer.GRACKLEBONE.ordinal());
 			int zero = 0, multi = 0, unreachable = 0;
 			long t0 = System.nanoTime();
