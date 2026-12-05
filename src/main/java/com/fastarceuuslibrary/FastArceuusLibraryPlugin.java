@@ -99,6 +99,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Inject
 	private InventoryAdviceOverlay inventoryOverlay;
 
+	@Inject
+	private TimingLog timingLog;
+
 	@Getter(AccessLevel.PACKAGE)
 	private final LayoutTracker tracker = new LayoutTracker();
 	@Getter(AccessLevel.PACKAGE)
@@ -207,6 +210,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		searchedBookcases = new int[0];
 		inLibrary = false;
 		clearInventoryAdvice();
+		timingLog.reset();
 		deliveries = 0;
 		firstDelivery = null;
 		lastDelivery = null;
@@ -256,6 +260,10 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
+		if (inLibrary)
+		{
+			timingLog.click(event);
+		}
 		if (event.getMenuAction() == MenuAction.GAME_OBJECT_FIRST_OPTION && event.getMenuTarget().contains("Bookshelf"))
 		{
 			WorldView wv = client.getTopLevelWorldView();
@@ -275,6 +283,10 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
+		if (inLibrary)
+		{
+			timingLog.chat(event);
+		}
 		if (event.getType() != ChatMessageType.GAMEMESSAGE)
 		{
 			return;
@@ -339,8 +351,10 @@ public class FastArceuusLibraryPlugin extends Plugin
 		if (!inLibrary)
 		{
 			clearInventoryAdvice();
+			timingLog.reset();
 			return;
 		}
+		timingLog.tick(player);
 
 		RouteService.Settings settings = currentSettings();
 		if (!settings.equals(lastSettings))
