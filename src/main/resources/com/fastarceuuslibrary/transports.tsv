@@ -1,6 +1,7 @@
 # Arceuus Library floor transitions. Columns: origin x y plane, destination x y plane, kind, agility level.
 # STAIRS rows: crowdsourced player movements from mejrs/data_osrs (transports_osrs.json, count >= 100).
 # RAILING rows: one-way jump-down shortcuts (added 12 Aug 2026) from Skretzo/shortest-path (BSD 2-Clause).
+# Sources and licences: THIRD_PARTY_NOTICES.md.
 1627 3804 1	1629 3804 0	RAILING	52
 1627 3806 1	1629 3806 0	RAILING	52
 1627 3808 1	1629 3808 0	RAILING	52

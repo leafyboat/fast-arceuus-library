@@ -24,8 +24,6 @@ public class RequestTrackerTest
 		{
 			String line = "Have you found my book, human?<br>" + quoted(b);
 			assertEquals(b, Book.findTitleIn(RequestTracker.plainText(line)));
-			assertEquals(b, Book.byName(b.getTitle()));
-			assertEquals(b, Book.byName(b.getDisplayName()));
 		}
 	}
 

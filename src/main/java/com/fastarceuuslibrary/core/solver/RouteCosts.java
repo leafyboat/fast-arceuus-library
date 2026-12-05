@@ -60,42 +60,9 @@ public final class RouteCosts
 		return rc;
 	}
 
-	/** For tests and synthetic experiments. */
-	public static RouteCosts of(int[][] bookToBook, int[][] customerToBook, int[][] bookToCustomer,
-		int[][] customerToCustomer, int searchCost)
-	{
-		RouteCosts rc = new RouteCosts(searchCost);
-		for (int i = 0; i < BOOKS; i++)
-		{
-			System.arraycopy(bookToBook[i], 0, rc.bookToBook[i], 0, BOOKS);
-			System.arraycopy(bookToCustomer[i], 0, rc.bookToCustomer[i], 0, CUSTOMERS);
-		}
-		for (int c = 0; c < CUSTOMERS; c++)
-		{
-			System.arraycopy(customerToBook[c], 0, rc.customerToBook[c], 0, BOOKS);
-			System.arraycopy(customerToCustomer[c], 0, rc.customerToCustomer[c], 0, CUSTOMERS);
-		}
-		return rc;
-	}
-
 	public int getSearchCost()
 	{
 		return searchCost;
-	}
-
-	public int bookToBook(int a, int b)
-	{
-		return bookToBook[a][b];
-	}
-
-	public int customerToBook(int c, int b)
-	{
-		return customerToBook[c][b];
-	}
-
-	public int bookToCustomer(int b, int c)
-	{
-		return bookToCustomer[b][c];
 	}
 
 	public int customerToCustomer(int c, int e)

@@ -139,12 +139,12 @@ public class StateFactors
 					LibraryGraph.create(new MovementSettings(variant.running, Timing.STAIRS, Timing.RAILING, variant.agility)));
 				RouteCosts rc = RouteCosts.build(graph, layout, variant.search);
 				trips[k] = new TripTable(rc);
-				sols[k] = new PolicySolver(trips[k], threads, 1e-3, () -> false, true).solve(rc);
+				sols[k] = new PolicySolver(trips[k], 1e-3, () -> false, true).solve();
 			}
-			PolicyEvaluator.Strategy base = PolicyEvaluator.optimal(sols[BASE]);
+			PolicyEvaluator.Strategy base = PolicyEvaluator.optimal(sols[BASE], trips[BASE]);
 			for (int k = 0; k < v; k++)
 			{
-				PolicyEvaluator.Strategy own = PolicyEvaluator.optimal(sols[k]);
+				PolicyEvaluator.Strategy own = PolicyEvaluator.optimal(sols[k], trips[k]);
 				opt.get(k).add(sols[k].getGain());
 				if (k != BASE)
 				{
@@ -332,7 +332,7 @@ public class StateFactors
 			{
 				if ((s & rb) == 0)
 				{
-					fixedForced[c][r][s] = (char) (sol.forcedTrip(c, s, r) & ~rb);
+					fixedForced[c][r][s] = (char) (PolicyEvaluator.forcedTrip(sol, trips, c, s, r) & ~rb);
 				}
 			}
 		});

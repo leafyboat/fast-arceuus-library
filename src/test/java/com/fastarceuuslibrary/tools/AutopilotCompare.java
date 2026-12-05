@@ -10,7 +10,7 @@ import java.util.Locale;
 
 /**
  * Models the Library Autopilot plugin's routing (docs/research/library-autopilot.md) with our evaluator.
- * Customers: 0 Villia, 1 Gracklebone, 2 Sam. Args: number of layouts, solver threads.
+ * Customers: 0 Villia, 1 Gracklebone, 2 Sam. Args: number of layouts.
  */
 public class AutopilotCompare
 {
@@ -58,7 +58,6 @@ public class AutopilotCompare
 	public static void main(String[] a)
 	{
 		int layouts = Integer.parseInt(a[0]);
-		int threads = Integer.parseInt(a[1]);
 		int searchTicks = Timing.SEARCH, dialogue = Timing.DIALOGUE_PER_BOOK;
 		// Efficient mode: 6 tiles of extra walking (running = 1 tile per half-tick) plus the search itself.
 		int efficient = 6 + 2 * searchTicks;
@@ -69,7 +68,7 @@ public class AutopilotCompare
 			Layout l = Layout.byId(i * LibraryData.LAYOUT_COUNT / layouts);
 			RouteCosts rc = RouteCosts.build(g, l, searchTicks);
 			TripTable t = new TripTable(rc);
-			double opt = new PolicySolver(t, threads, 1e-3, () -> false).solve(rc).getGain();
+			double opt = new PolicySolver(t, 1e-3, () -> false).solve().getGain();
 			double naive = PolicyEvaluator.evaluate(t, autopilot(t, -1), 1e-3);
 			double eff = PolicyEvaluator.evaluate(t, autopilot(t, efficient), 1e-3);
 			double eff3 = PolicyEvaluator.evaluate(t, autopilot(t, 3 * 6 + 2 * searchTicks), 1e-3);

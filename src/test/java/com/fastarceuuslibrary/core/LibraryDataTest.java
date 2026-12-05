@@ -66,7 +66,7 @@ public class LibraryDataTest
 		for (Book b : Book.values())
 		{
 			assertEquals(b, Book.byItemId(b.getItemId()));
-			assertEquals(b, Book.byName(b.getTitle()));
+			assertEquals(b, Book.findTitleIn(b.getTitle()));
 		}
 		assertTrue(Book.RADAS_CENSUS.isRequestable());
 		assertTrue(!Book.VARLAMORE_ENVOY.isRequestable());

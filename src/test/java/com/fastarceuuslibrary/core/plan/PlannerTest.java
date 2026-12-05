@@ -5,6 +5,7 @@ import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
+import com.fastarceuuslibrary.core.solver.PolicyEvaluator;
 import com.fastarceuuslibrary.core.solver.PolicySolver;
 import com.fastarceuuslibrary.core.solver.RouteCosts;
 import com.fastarceuuslibrary.core.solver.Solution;
@@ -35,7 +36,7 @@ public class PlannerTest
 		layout = Layout.byId(321);
 		costs = RouteCosts.build(graph, layout, 2);
 		trips = new TripTable(costs);
-		solution = new PolicySolver(trips, 4, 1e-4, () -> false).solve(costs);
+		solution = new PolicySolver(trips, 1e-4, () -> false).solve();
 	}
 
 	private static int searchedMask(List<Plan.Stop> stops)
@@ -62,12 +63,12 @@ public class PlannerTest
 			int r = rng.nextInt(N);
 			int s = rng.nextInt(1 << N) & ~(1 << r);
 			// Unknown position: planner assumes the player is standing at the requesting customer.
-			Plan plan = planner.plan(new PlayerState(-1, s, c, r, -1));
+			Plan plan = planner.plan(new PlayerState(-1, s, c, r, -1, 0));
 			assertEquals(Plan.Reason.FETCH, plan.getReason());
 			int p = searchedMask(plan.getStops());
 			assertTrue((p & (1 << r)) != 0);
 			double planned = trips.trip(c, c, p) + solution.restockValue(c, (s | p) & ~(1 << r));
-			int best = solution.forcedTrip(c, s, r);
+			int best = PolicyEvaluator.forcedTrip(solution, trips, c, s, r);
 			double optimal = trips.trip(c, c, best) + solution.restockValue(c, (s | best) & ~(1 << r));
 			assertEquals(optimal, planned, 1e-6);
 			Plan.Stop last = plan.getStops().get(plan.getStops().size() - 1);
@@ -81,7 +82,7 @@ public class PlannerTest
 	{
 		Planner planner = new Planner(graph, layout, costs, solution);
 		int s = Book.RADAS_CENSUS.bit() | Book.TWILL_ACCORD.bit();
-		Plan plan = planner.plan(new PlayerState(-1, s, Customer.SAM.ordinal(), Book.TWILL_ACCORD.ordinal(), -1));
+		Plan plan = planner.plan(new PlayerState(-1, s, Customer.SAM.ordinal(), Book.TWILL_ACCORD.ordinal(), -1, 0));
 		assertEquals(Plan.Reason.DELIVER_HELD, plan.getReason());
 		assertEquals(1, plan.getStops().size());
 		assertEquals(Plan.StopType.DELIVER, plan.getStops().get(0).getType());
@@ -97,7 +98,7 @@ public class PlannerTest
 		Planner planner = new Planner(graph, layout, costs, solution);
 		for (int last = 0; last < 3; last++)
 		{
-			Plan plan = planner.plan(new PlayerState(-1, FULL, -1, -1, last));
+			Plan plan = planner.plan(new PlayerState(-1, FULL, -1, -1, last, 0));
 			Plan.Stop ask = plan.getStops().get(plan.getStops().size() - 1);
 			assertEquals(Plan.StopType.ASK, ask.getType());
 			assertNotEquals(Customer.byIndex(last), ask.getCustomer());
@@ -110,7 +111,7 @@ public class PlannerTest
 		Planner planner = new Planner(graph, layout, costs, solution);
 		// Standing next to some top-floor bookcase holding nothing, with a request outstanding.
 		int node = graph.slotTiles(300)[0];
-		Plan plan = planner.plan(new PlayerState(node, 0, Customer.VILLIA.ordinal(), Book.SOUL_JOURNEY.ordinal(), 1));
+		Plan plan = planner.plan(new PlayerState(node, 0, Customer.VILLIA.ordinal(), Book.SOUL_JOURNEY.ordinal(), 1, 0));
 		assertEquals(Plan.Reason.FETCH, plan.getReason());
 		assertTrue((searchedMask(plan.getStops()) & Book.SOUL_JOURNEY.bit()) != 0);
 		assertTrue(plan.getLegHalfTicks() > 0);
@@ -132,7 +133,7 @@ public class PlannerTest
 	{
 		Planner planner = new Planner(graph, layout, costs, null);
 		int s = Book.RADAS_CENSUS.bit();
-		Plan plan = planner.plan(new PlayerState(-1, s, 0, Book.SOUL_JOURNEY.ordinal(), -1));
+		Plan plan = planner.plan(new PlayerState(-1, s, 0, Book.SOUL_JOURNEY.ordinal(), -1, 0));
 		assertEquals(FULL & ~s, searchedMask(plan.getStops()));
 		assertTrue(!plan.isOptimal());
 	}

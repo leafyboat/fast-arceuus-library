@@ -126,19 +126,9 @@ public final class NavGraph
 		return grid;
 	}
 
-	public MovementSettings getSettings()
-	{
-		return settings;
-	}
-
 	public int node(int x, int y, int plane)
 	{
 		return plane * PLANE_NODES + (y - grid.getBaseY()) * SIZE + (x - grid.getBaseX());
-	}
-
-	public boolean contains(int x, int y, int plane)
-	{
-		return grid.contains(x, y, plane);
 	}
 
 	public int x(int node)
@@ -154,11 +144,6 @@ public final class NavGraph
 	public int plane(int node)
 	{
 		return node / PLANE_NODES;
-	}
-
-	public boolean isWalkable(int node)
-	{
-		return moves[node] != 0;
 	}
 
 	/**
@@ -262,7 +247,6 @@ public final class NavGraph
 		}
 	}
 
-	/** True if {@code to} is reached from {@code from} by a transport rather than a step. */
 	/** Direction indices (see {@link #DX}) in the order the game's route finder tries them: W, E, S, N, SW, SE, NW, NE. */
 	private static final int[] GAME_ORDER = {6, 2, 4, 0, 5, 3, 7, 1};
 
@@ -271,10 +255,9 @@ public final class NavGraph
 	 * the same plane.
 	 * <p>
 	 * Diagonal and straight steps take the same time, so there are usually many equally short paths.
-	 * The game's route finder is a breadth-first search that tries neighbours in a fixed order (west,
-	 * east, south, north, south-west, south-east, north-west, north-east), keeps the first way it
-	 * reaches each tile, and stops at the first target it takes off the queue. Doing the same here
-	 * breaks ties the way the game does, so the drawn path matches where the player actually walks.
+	 * The game's route finder is a breadth-first search that tries neighbours in a fixed order
+	 * ({@link #GAME_ORDER}), keeps the first way it reaches each tile, and stops at the first target it
+	 * takes off the queue. Doing the same here draws the path the player actually walks.
 	 *
 	 * @return tiles from start to the target reached, inclusive; null if none is reachable on start's plane
 	 */
@@ -396,6 +379,7 @@ public final class NavGraph
 		return Arrays.copyOf(out, n);
 	}
 
+	/** True if {@code to} is reached from {@code from} by a transport rather than a step. */
 	public boolean isTransportEdge(int from, int to)
 	{
 		if (plane(from) != plane(to))

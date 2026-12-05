@@ -4,7 +4,7 @@ package com.fastarceuuslibrary.core;
  * How long the library's actions take with tick-perfect play, measured in game (see
  * docs/research/game-mechanics.md, "Action timings"). Each is the time lost compared with running on:
  * from reaching the tile you act from to the tick before your next step, if you click the moment the
- * result shows. These are the plugin's defaults; the books/hour it shows is a ceiling built on them.
+ * result shows. The plugin plans with these, so the books/hour it shows is a ceiling.
  */
 public final class Timing
 {

@@ -22,16 +22,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.stream.IntStream;
 
 /**
  * Offline research tool: solves many layouts exactly and compares the optimal policy with common
  * player strategies under identical assumptions. Writes a markdown report.
  * <p>
- * Usage: {@code ./gradlew analyze -Pargs="--layouts 24 --agility 99 --threads 4 --out docs/analysis/report.md"}
+ * Usage: {@code ./gradlew analyze -Pargs="--layouts 24 --agility 99 --threads 8 --out docs/analysis/report.md"}
+ * ({@code --threads}: layouts analysed in parallel).
  */
 public class StrategyAnalysis
 {
-	public static void main(String[] args) throws IOException
+	public static void main(String[] args) throws IOException, InterruptedException, ExecutionException
 	{
 		int layouts = 24;
 		int agility = 99;
@@ -84,33 +88,36 @@ public class StrategyAnalysis
 		{
 			results.put(n, new ArrayList<>());
 		}
-		long totalSolveMs = 0;
-		Simulator.Stats agg = null;
 		List<Simulator.Stats> sims = new ArrayList<>();
+
+		// Route costs are built one at a time (the graph's distance-field cache is not thread-safe);
+		// the solves, evaluations and simulations then run in parallel, one layout per thread.
+		int[] ids = new int[layouts];
+		TripTable[] trips = new TripTable[layouts];
+		for (int i = 0; i < layouts; i++)
+		{
+			ids[i] = (int) ((long) i * LibraryData.LAYOUT_COUNT / layouts);
+			trips[i] = new TripTable(RouteCosts.build(graph, Layout.byId(ids[i]), searchTicks));
+		}
+		int nearbyDetour = 2 * searchTicks + 10;
+		int sim = simRequests;
+		ForkJoinPool pool = new ForkJoinPool(threads);
+		LayoutResult[] perLayout = pool.submit(() -> IntStream.range(0, ids.length).parallel()
+			.mapToObj(i -> analyse(ids[i], trips[i], nearbyDetour, sim))
+			.toArray(LayoutResult[]::new)).get();
+		pool.shutdown();
 
 		for (int i = 0; i < layouts; i++)
 		{
-			int id = (int) ((long) i * LibraryData.LAYOUT_COUNT / layouts);
-			Layout layout = Layout.byId(id);
-			RouteCosts rc = RouteCosts.build(graph, layout, searchTicks);
-			TripTable trips = new TripTable(rc);
-
-			Solution opt = new PolicySolver(trips, threads, 1e-3, () -> false, true).solve(rc);
-			Solution noLaps = new PolicySolver(trips, threads, 1e-3, () -> false, false).solve(rc);
-			totalSolveMs += opt.getSolveMillis();
-			double collectAll = PolicyEvaluator.evaluate(trips, PolicyEvaluator.collectAll(trips), 1e-3);
-			double nearby = PolicyEvaluator.evaluate(trips, PolicyEvaluator.grabNearby(trips, 2 * searchTicks + 10), 1e-3);
-			double naive = PolicyEvaluator.evaluate(trips, PolicyEvaluator.naive(trips), 1e-3);
-
-			double[] gains = {opt.getGain(), noLaps.getGain(), collectAll, nearby, naive};
+			double[] gains = perLayout[i].gains;
 			for (int k = 0; k < names.length; k++)
 			{
 				results.get(names[k]).add(gains[k]);
 			}
-			Simulator.Stats st = Simulator.run(trips, PolicyEvaluator.optimal(opt), simRequests, 1000, id);
+			Simulator.Stats st = perLayout[i].sim;
 			sims.add(st);
-			System.out.printf(Locale.ROOT, "layout %4d  optimal %.2f  noLaps %.2f  collectAll %.2f  nearby %.2f  naive %.2f ticks/book  (sim %.2f, solve %d ms)%n",
-				id, gains[0] / 2, gains[1] / 2, gains[2] / 2, gains[3] / 2, gains[4] / 2, st.halfTicksPerBook() / 2, opt.getSolveMillis());
+			System.out.printf(Locale.ROOT, "layout %4d  optimal %.2f  noLaps %.2f  collectAll %.2f  nearby %.2f  naive %.2f ticks/book  (sim %.2f)%n",
+				ids[i], gains[0] / 2, gains[1] / 2, gains[2] / 2, gains[3] / 2, gains[4] / 2, st.halfTicksPerBook() / 2);
 		}
 
 		StringBuilder md = new StringBuilder();
@@ -170,7 +177,6 @@ public class StrategyAnalysis
 			md.append(String.format(Locale.ROOT, "| %d | %.1f%% | %.1f%% |%n", k, 100.0 * missAfter[k] / requests,
 				100.0 * missLap[k] / missAfter[k]));
 		}
-		md.append(String.format(Locale.ROOT, "%nMean solve time per layout: %d ms (%d threads).%n", totalSolveMs / layouts, threads));
 
 		System.out.println();
 		System.out.println(md);
@@ -186,6 +192,30 @@ public class StrategyAnalysis
 				w.print(md);
 			}
 		}
+	}
+
+	private static final class LayoutResult
+	{
+		final double[] gains;
+		final Simulator.Stats sim;
+
+		LayoutResult(double[] gains, Simulator.Stats sim)
+		{
+			this.gains = gains;
+			this.sim = sim;
+		}
+	}
+
+	/** Every strategy's long-run half-ticks per book for one layout, plus a simulation of the optimal policy. */
+	private static LayoutResult analyse(int id, TripTable trips, int nearbyDetour, int simRequests)
+	{
+		Solution opt = new PolicySolver(trips, 1e-3, () -> false, true).solve();
+		Solution noLaps = new PolicySolver(trips, 1e-3, () -> false, false).solve();
+		double collectAll = PolicyEvaluator.evaluate(trips, PolicyEvaluator.collectAll(trips), 1e-3);
+		double nearby = PolicyEvaluator.evaluate(trips, PolicyEvaluator.grabNearby(trips, nearbyDetour), 1e-3);
+		double naive = PolicyEvaluator.evaluate(trips, PolicyEvaluator.naive(trips), 1e-3);
+		Simulator.Stats st = Simulator.run(trips, PolicyEvaluator.optimal(opt, trips), simRequests, 1000, id);
+		return new LayoutResult(new double[]{opt.getGain(), noLaps.getGain(), collectAll, nearby, naive}, st);
 	}
 
 	private static double mean(List<Double> v)

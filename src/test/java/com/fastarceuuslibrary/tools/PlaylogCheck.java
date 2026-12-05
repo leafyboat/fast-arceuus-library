@@ -6,6 +6,7 @@ import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
+import com.fastarceuuslibrary.core.solver.PolicyEvaluator;
 import com.fastarceuuslibrary.core.solver.PolicySolver;
 import com.fastarceuuslibrary.core.solver.RouteCosts;
 import com.fastarceuuslibrary.core.solver.Simulator;
@@ -86,7 +87,7 @@ public class PlaylogCheck
 		LibraryGraph g = LibraryGraph.create(new MovementSettings(true, Timing.STAIRS, Timing.RAILING, agility));
 		RouteCosts rc = RouteCosts.build(g, layout, SEARCH_TICKS);
 		TripTable trips = new TripTable(rc);
-		Solution sol = new PolicySolver(trips, 4, 1e-3, () -> false).solve(rc);
+		Solution sol = new PolicySolver(trips, 1e-3, () -> false).solve();
 
 		// Segment by segment: actual seconds against modelled travel (+ search when arriving at a bookcase).
 		String[] names = {"customer -> customer", "customer -> bookcase", "bookcase -> customer", "bookcase -> bookcase"};
@@ -184,11 +185,11 @@ public class PlaylogCheck
 			6000 / (perBookTravel + DIALOGUE_TICKS), 6000 / perBookActual, 100 * ((6000 / perBookActual) / (6000 / (perBookTravel + DIALOGUE_TICKS)) - 1));
 
 		// How much the request draw alone moves the rate over a session this long.
-		Simulator.Stats all = Simulator.run(trips, strategy(sol), 200_000, 1000, 1);
+		Simulator.Stats all = Simulator.run(trips, PolicyEvaluator.optimal(sol, trips), 200_000, 1000, 1);
 		double[] rates = new double[2000];
 		for (int i = 0; i < rates.length; i++)
 		{
-			Simulator.Stats st = Simulator.run(trips, strategy(sol), Math.max(1, deliveries), 200, 100 + i);
+			Simulator.Stats st = Simulator.run(trips, PolicyEvaluator.optimal(sol, trips), Math.max(1, deliveries), 200, 100 + i);
 			rates[i] = 6000 / (st.halfTicksPerBook() / 2 + DIALOGUE_TICKS);
 		}
 		Arrays.sort(rates);
@@ -196,22 +197,6 @@ public class PlaylogCheck
 			100.0 * all.instantDeliveries / all.requests, deliveries, rates[rates.length / 10], rates[rates.length * 9 / 10]);
 		System.out.printf(Locale.ROOT, "Actual: %.0f%% of requests already held; travel+search per delivery %.1f ticks vs %.1f long-run optimum%n",
 			100.0 * held / Math.max(1, requests), perBookTravel, sol.getGain() / 2);
-	}
-
-	static com.fastarceuuslibrary.core.solver.PolicyEvaluator.Strategy strategy(Solution sol)
-	{
-		return new com.fastarceuuslibrary.core.solver.PolicyEvaluator.Strategy()
-		{
-			public int forcedTrip(int c, int inv, int r)
-			{
-				return sol.forcedTrip(c, inv, r);
-			}
-
-			public int restock(int c, int inv)
-			{
-				return sol.restockCustomer(c, inv) << RouteCosts.BOOKS | sol.restockBooks(c, inv);
-			}
-		};
 	}
 
 	static int travel(RouteCosts rc, Stop x, Stop y)
@@ -222,13 +207,13 @@ public class PlaylogCheck
 		}
 		if (x.customer != null)
 		{
-			return rc.customerToBook(x.customer.ordinal(), y.book.ordinal());
+			return rc.fromCustomer(x.customer.ordinal())[y.book.ordinal()];
 		}
 		if (y.customer != null)
 		{
-			return rc.bookToCustomer(x.book.ordinal(), y.customer.ordinal());
+			return rc.toCustomer(y.customer.ordinal())[x.book.ordinal()];
 		}
-		return rc.bookToBook(x.book.ordinal(), y.book.ordinal());
+		return rc.bookToBookMatrix()[x.book.ordinal()][y.book.ordinal()];
 	}
 
 	static List<Event> parse(List<String> lines, int from, int to)

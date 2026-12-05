@@ -1,7 +1,7 @@
 package com.fastarceuuslibrary;
 
+import com.fastarceuuslibrary.core.LibraryData;
 import javax.inject.Inject;
-import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -9,47 +9,62 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.util.Text;
 
 /**
- * A tick-stamped record of the player's moves, clicks and messages in the library, for measuring how
- * long searches, stairs, railing jumps and dialogue really take (tools/TickTimings reads it). Only
- * written when debug logging is on, as with {@code ./gradlew run}, so normal use pays nothing.
+ * Developer-only companion plugin, loaded by {@code ./gradlew run} and never shipped: a tick-stamped
+ * debug log of the player's moves, clicks and messages in the library, which {@code tools/TickTimings}
+ * reads to measure how long searches, stairs, railing jumps and dialogue take.
  * <p>
- * It records what the client already shows the player and nothing else. The player's own name is
- * replaced with "Player", and clicks on other players aren't recorded.
+ * It records only what the client shows the player. The player's own name becomes "Player", and
+ * clicks on other players aren't recorded.
  */
 @Slf4j
-@Singleton
-class TimingLog
+@PluginDescriptor(
+	name = "Fast Arceuus Library timing log",
+	description = "Developer tool: tick-stamped log of moves, clicks and messages in the library",
+	developerPlugin = true
+)
+public class TimingLogPlugin extends Plugin
 {
 	/** Every line starts with this, then {@code t=<tick> <kind> <details>}. */
 	static final String PREFIX = "FAL timing";
 
-	private final Client client;
+	@Inject
+	private Client client;
+
+	private boolean inLibrary;
 	private WorldPoint lastPos;
 	private int lastAnimation = Integer.MIN_VALUE;
 
-	@Inject
-	TimingLog(Client client)
+	@Override
+	protected void shutDown()
 	{
-		this.client = client;
+		inLibrary = false;
+		reset();
 	}
 
-	static boolean enabled()
+	/** Logs the tile and animation when they change. */
+	@Subscribe
+	public void onGameTick(GameTick tick)
 	{
-		return log.isDebugEnabled();
-	}
-
-	/** Call on each game tick in the library: logs the tile and animation when they change. */
-	void tick(Player player)
-	{
-		if (!enabled())
+		Player player = client.getLocalPlayer();
+		if (player == null)
 		{
 			return;
 		}
 		WorldPoint pos = player.getWorldLocation();
+		inLibrary = pos.getRegionID() == LibraryData.REGION_ID && pos.getPlane() <= 2;
+		if (!inLibrary)
+		{
+			reset();
+			return;
+		}
 		if (!pos.equals(lastPos))
 		{
 			lastPos = pos;
@@ -64,34 +79,28 @@ class TimingLog
 	}
 
 	/** Clicks on the ground, objects, NPCs and inventory items. The tick is the one the click follows. */
-	void click(MenuOptionClicked e)
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
 	{
-		if (!enabled())
-		{
-			return;
-		}
 		MenuAction a = e.getMenuAction();
 		boolean recorded = a == MenuAction.WALK || a.name().startsWith("GAME_OBJECT_")
 			|| a.name().startsWith("NPC_") || a == MenuAction.CC_OP || a == MenuAction.CC_OP_LOW_PRIORITY;
-		if (recorded)
+		if (inLibrary && recorded)
 		{
 			write("click", Text.removeTags(e.getMenuOption()) + "|" + Text.removeTags(e.getMenuTarget()) + "|" + e.getId());
 		}
 	}
 
-	void chat(ChatMessage e)
+	@Subscribe
+	public void onChatMessage(ChatMessage e)
 	{
-		if (!enabled())
-		{
-			return;
-		}
 		ChatMessageType type = e.getType();
-		if (type != ChatMessageType.DIALOG && type != ChatMessageType.MESBOX && type != ChatMessageType.GAMEMESSAGE
-			&& type != ChatMessageType.SPAM)
+		if (!inLibrary || type != ChatMessageType.DIALOG && type != ChatMessageType.MESBOX
+			&& type != ChatMessageType.GAMEMESSAGE && type != ChatMessageType.SPAM)
 		{
 			return;
 		}
-		String text = Text.removeTags(e.getMessage()).replace('\u00A0', ' ');
+		String text = Text.removeTags(e.getMessage()).replace(' ', ' ');
 		int bar = text.indexOf('|');
 		Player me = client.getLocalPlayer();
 		if (type == ChatMessageType.DIALOG && bar >= 0 && me != null && me.getName() != null
@@ -103,7 +112,7 @@ class TimingLog
 		write("msg", type + "|" + text);
 	}
 
-	void reset()
+	private void reset()
 	{
 		lastPos = null;
 		lastAnimation = Integer.MIN_VALUE;

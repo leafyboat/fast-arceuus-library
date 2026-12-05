@@ -35,16 +35,6 @@ public final class Layout
 		return sequence * LibraryData.SLOT_COUNT + offset;
 	}
 
-	public int getSequence()
-	{
-		return sequence;
-	}
-
-	public int getOffset()
-	{
-		return offset;
-	}
-
 	public int slotOf(Book book)
 	{
 		return slotOfBook[book.ordinal()];

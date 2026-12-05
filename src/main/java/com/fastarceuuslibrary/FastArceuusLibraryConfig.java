@@ -1,6 +1,5 @@
 package com.fastarceuuslibrary;
 
-import com.fastarceuuslibrary.core.Timing;
 import java.awt.Color;
 import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
@@ -29,12 +28,11 @@ public interface FastArceuusLibraryConfig extends Config
 	String inventorySection = "inventory";
 
 	@ConfigSection(
-		name = "Timing model",
-		description = "Assumptions used when optimising routes. Change these if your measurements differ.",
-		position = 2,
-		closedByDefault = true
+		name = "Movement",
+		description = "How you move around the library",
+		position = 2
 	)
-	String timingSection = "timing";
+	String movementSection = "movement";
 
 	@ConfigItem(
 		keyName = "showPath",
@@ -51,7 +49,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "showFullRoute",
 		name = "Show full route",
-		description = "Show every stop of the current trip instead of only the next one. The plugin re-plans after every search, so the next stop is all you need to follow it",
+		description = "Show every stop of the current trip, not only the next one (the route is re-planned after every search)",
 		section = displaySection,
 		position = 1
 	)
@@ -111,7 +109,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "guideSearch",
 		name = "Guide the search",
-		description = "Before the layout is known, show which bookcase to search next and the path to it: the one that narrows down the layout most for the walk",
+		description = "Before the layout is known, show which bookcase to search next: the one that narrows down the layout most for the walk",
 		section = displaySection,
 		position = 6
 	)
@@ -200,7 +198,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "highlightRewardBooks",
 		name = "Highlight reward books",
-		description = "Outline your Books of Arcane Knowledge while you're out fetching books, from the first bookcase until you next talk to a customer: read them as you run, it costs no time. Also when you need the inventory space for the books still to collect",
+		description = "Outline your Books of Arcane Knowledge while you're out fetching books, so you read them as you run, and when you need the space",
 		section = inventorySection,
 		position = 0
 	)
@@ -212,7 +210,7 @@ public interface FastArceuusLibraryConfig extends Config
 	@ConfigItem(
 		keyName = "highlightPotions",
 		name = "Highlight energy potions",
-		description = "Outline the stamina, super energy or energy potion to drink when your run energy is low, until you drink it. A stamina potion comes first if its effect has run out; otherwise the biggest restore that won't go over 100%, with the fewest doses left",
+		description = "Outline the stamina, super energy or energy potion to drink when your run energy is low",
 		section = inventorySection,
 		position = 1
 	)
@@ -251,7 +249,7 @@ public interface FastArceuusLibraryConfig extends Config
 		keyName = "useRailings",
 		name = "Use railing shortcuts",
 		description = "Allow the Agility railing jump-downs (52 middle floor, 62 top floor) if your Agility level is high enough",
-		section = timingSection,
+		section = movementSection,
 		position = 0
 	)
 	default boolean useRailings()
@@ -263,76 +261,11 @@ public interface FastArceuusLibraryConfig extends Config
 		keyName = "running",
 		name = "Assume running",
 		description = "Plan for running (2 tiles per tick). Turn off if you walk.",
-		section = timingSection,
+		section = movementSection,
 		position = 1
 	)
 	default boolean running()
 	{
 		return true;
-	}
-
-	@Range(min = 1, max = 6)
-	@ConfigItem(
-		keyName = "searchTicks",
-		name = "Bookcase search (ticks)",
-		description = "Time lost per bookcase search, from reaching it until you can walk on (measured: 3)",
-		section = timingSection,
-		position = 2
-	)
-	default int searchTicks()
-	{
-		return Timing.SEARCH;
-	}
-
-	@Range(min = 1, max = 6)
-	@ConfigItem(
-		keyName = "stairTicks",
-		name = "Stairs (ticks)",
-		description = "Time to climb a staircase, from reaching it until you can walk on (measured: 2)",
-		section = timingSection,
-		position = 3
-	)
-	default int stairTicks()
-	{
-		return Timing.STAIRS;
-	}
-
-	@Range(min = 1, max = 12)
-	@ConfigItem(
-		keyName = "railingTicks",
-		name = "Railing jump (ticks)",
-		description = "Time for a one-floor railing jump, from reaching the railing until you can walk on (measured: 6). Jumping from the top floor takes 2 more.",
-		section = timingSection,
-		position = 4
-	)
-	default int railingTicks()
-	{
-		return Timing.RAILING;
-	}
-
-	@Range(min = 0, max = 20)
-	@ConfigItem(
-		keyName = "dialogueTicks",
-		name = "Dialogue per book (ticks)",
-		description = "Talking per book: a tick per dialogue line, three lines per book (measured: 3). Only affects the books/hour estimate, not the route.",
-		section = timingSection,
-		position = 5
-	)
-	default int dialogueTicks()
-	{
-		return Timing.DIALOGUE_PER_BOOK;
-	}
-
-	@Range(min = 1, max = 8)
-	@ConfigItem(
-		keyName = "solverThreads",
-		name = "Solver threads",
-		description = "CPU threads used for the few seconds of optimisation after the layout is found",
-		section = timingSection,
-		position = 6
-	)
-	default int solverThreads()
-	{
-		return 2;
 	}
 }

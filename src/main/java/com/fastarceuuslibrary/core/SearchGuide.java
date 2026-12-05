@@ -12,8 +12,7 @@ import lombok.Value;
  * book, or nothing. A bookcase is worth searching when the candidates disagree about it, because the
  * result rules out the ones that predicted wrong. The guide scores each bookcase by the information
  * its search gives (the entropy of the predicted results, in bits) per half-tick of walking there and
- * searching, and suggests the best one. See docs/decisions.md (D-014) for how this compared with
- * simpler rules.
+ * searching, and suggests the best one.
  * <p>
  * A book the player already holds still shows up when searched, so held books count like any other.
  * Varlamore Envoy is left out: it only shows up for players who have started its quest.
@@ -59,8 +58,6 @@ public final class SearchGuide
 	{
 		/** Physical slot of the bookcase. */
 		int slot;
-		/** Chance the search finds a book. */
-		double findChance;
 		/** Half-ticks to walk there from where the player is. */
 		int travel;
 	}
@@ -139,7 +136,7 @@ public final class SearchGuide
 		{
 			return null;
 		}
-		return new Pick(best, (double) f.getHits()[best] / f.getCandidates(), travel[best]);
+		return new Pick(best, travel[best]);
 	}
 
 	/** Half-ticks from {@code node} to a search tile of every bookcase, by slot. */

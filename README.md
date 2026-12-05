@@ -1,18 +1,23 @@
 # Fast Arceuus Library
 
-A RuneLite plugin that shows **provably optimal book-collection routes** for the Arceuus Library
-(Kourend). It minimises the long-run average time per delivered book.
+A RuneLite plugin that shows book-collection routes for the Arceuus Library (Kourend) that minimise
+the long-run average time per delivered book.
 
 RuneLite's built-in Kourend Library plugin works out where every book is and points at the requested
-one. This plugin goes further: it treats the whole activity as a Markov decision process and solves it
-exactly for the current layout. From your actual state (books held, the active request, where you are,
-who you last helped) it shows which books to grab, in what order, and when a restocking lap pays off.
+one. This plugin builds on the same layout data and plans the whole trip: it treats the activity as a
+Markov decision process and solves it for the current layout. From your actual state (books held, the
+active request, where you are, who you last helped) it shows which books to grab, in what order, and
+when a restocking lap pays off. The routes are optimal under the plugin's model of the library (see
+[the model](docs/design/optimization-model.md) and its known limits in [decisions](docs/decisions.md)).
+
+Everything is drawn as overlays from what the client already shows you. The plugin adds no menu
+options, sends no input and makes no network requests.
 
 ## How it works (short version)
 
 1. **Find the layout.** The plugin points at the bookcase whose search narrows the 1,765 possible
    layouts down most for the walk (about 47 s from scratch on average), until one is left.
-2. **Solve (~2 s, in the background).** It runs an exact Held-Karp route through every subset of the 15
+2. **Solve (about 3 s, in the background).** It runs an exact Held-Karp route through every subset of the 15
    books plus average-cost policy iteration over 98,304 (customer, inventory) states.
 3. **Guide.** It draws the route on the ground and numbers the bookcases. Re-planning happens instantly
    whenever your inventory or request changes.
@@ -28,7 +33,8 @@ who you last helped) it shows which books to grab, in what order, and when a res
 
 The books/hour the plugin shows is a **ceiling**: the long-run rate of the optimal route for your
 layout if you play tick-perfectly, so that every click lands on the tick the last action's result
-shows. The action times behind it were measured in game, from the plugin's tick-stamped timing log:
+shows. The action times behind it were measured in game with a tick-stamped debug log (a developer
+tool in this repo, not part of the plugin):
 
 | Action | Tick-perfect time |
 |---|---|
@@ -48,9 +54,7 @@ same times, averaged over 24 layouts sampled from all 1,765:
 | Fetch only the requested book | 110 | 101 |
 
 Searching and talking cost every strategy the same 6 ticks per book, so the differences are all
-walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agility 99. The routing of
-the Library Autopilot plugin, modelled the same way, comes to 113-152 books/hour
-([details](docs/research/library-autopilot.md)).
+walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agility 99.
 
 The ceiling assumes you can always run, which takes energy potions. Without them a full energy bar
 lasts about 14 books, and after that the rate drops to about 147 books/hour (153 in full graceful).
@@ -89,9 +93,12 @@ compliance notes, and a logbook.
 
 ## Development
 
+Only `src/main` is built into the plugin. The tests, the research tools in `src/test/java/.../tools`
+and the docs stay in the repository.
+
 ```bash
 ./gradlew test       # unit tests
-./gradlew run        # launch RuneLite with the plugin (developer mode)
+./gradlew run        # launch RuneLite with the plugin and the developer timing log
 ./gradlew analyze    # offline strategy comparison across layouts
 ./gradlew tool -Pmain=SearchGuideCompare -Pargs=7   # compare layout-search rules
 ./gradlew tool -Pmain=TickTimings -Pargs="runelite.log"   # action timings from a debug session log
@@ -99,7 +106,19 @@ compliance notes, and a logbook.
 ./gradlew tool -Pmain=XpChart                        #   (and the experience chart and table)
 ```
 
+## Thanks
+
+- **RuneLite's Kourend Library plugin** (Abex): the bookcase coordinates, the five book sequences, the
+  book list, and how a bookcase search is detected. Layout tracking here works on the same model.
+- **[Shortest Path](https://github.com/Skretzo/shortest-path)** (Skretzo and contributors): the
+  library's collision map and the railing shortcuts.
+- **[mejrs/data_osrs](https://github.com/mejrs/data_osrs)**: crowdsourced player movements, the
+  source of the staircase data.
+- **Library Autopilot**: two ideas, pointing at the next bookcase to search while the layout is still
+  unknown, and highlighting reward books when the inventory fills up. No code was taken from it.
+- **The [OSRS Wiki](https://oldschool.runescape.wiki/)** for game facts.
+
 ## Licence
 
-BSD 2-Clause. Includes data from RuneLite and the Shortest Path plugin. See
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+BSD 2-Clause. Includes code and data from RuneLite and the Shortest Path plugin, and data from
+mejrs/data_osrs. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

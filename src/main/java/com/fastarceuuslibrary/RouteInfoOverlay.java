@@ -6,6 +6,7 @@ import com.fastarceuuslibrary.core.InventoryAdvice;
 import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.plan.Plan;
 import com.fastarceuuslibrary.core.solver.Solution;
 import java.awt.Color;
@@ -112,11 +113,8 @@ class RouteInfoOverlay extends OverlayPanel
 			if (config.guideSearch() && !stops.isEmpty() && stops.get(0).getType() == Plan.StopType.EXPLORE)
 			{
 				int slot = stops.get(0).getSlot();
-				int[] hits = plugin.getBookcaseHitCounts();
-				int candidates = plugin.getTracker().candidateCount();
-				String chance = hits.length > slot && candidates > 0
-					? " " + Math.round(100.0 * Math.min(candidates, hits[slot]) / candidates) + "%" : "";
-				line("Next", "search (" + floor(slot) + ")" + chance, opaque(config.nextColor()));
+				int chance = plugin.findChancePercent(slot);
+				line("Next", "search (" + floor(slot) + ")" + (chance < 0 ? "" : " " + chance + "%"), opaque(config.nextColor()));
 			}
 			else
 			{
@@ -131,7 +129,7 @@ class RouteInfoOverlay extends OverlayPanel
 		Solution sol = snap.getSolution();
 		if (sol != null)
 		{
-			line("Optimal rate", String.format(Locale.ROOT, "%.0f books/h", sol.booksPerHour(config.dialogueTicks())), MUTED);
+			line("Optimal rate", String.format(Locale.ROOT, "%.0f books/h", sol.booksPerHour(Timing.DIALOGUE_PER_BOOK)), MUTED);
 		}
 		double session = plugin.sessionBooksPerHour();
 		if (plugin.getDeliveries() > 0)

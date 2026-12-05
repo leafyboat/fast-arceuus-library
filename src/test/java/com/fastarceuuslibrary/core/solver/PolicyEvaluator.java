@@ -208,14 +208,14 @@ public final class PolicyEvaluator
 	}
 
 	/** Follow a solved policy exactly. */
-	public static Strategy optimal(Solution solution)
+	public static Strategy optimal(Solution solution, TripTable trips)
 	{
 		return new Strategy()
 		{
 			@Override
 			public int forcedTrip(int c, int inventory, int request)
 			{
-				return solution.forcedTrip(c, inventory, request);
+				return PolicyEvaluator.forcedTrip(solution, trips, c, inventory, request);
 			}
 
 			@Override
@@ -224,5 +224,32 @@ public final class PolicyEvaluator
 				return solution.restockCustomer(c, inventory) << N | solution.restockBooks(c, inventory);
 			}
 		};
+	}
+
+	/** The solved policy's books (including the request) for a trip that starts and ends at {@code c}. */
+	public static int forcedTrip(Solution solution, TripTable trips, int c, int inventory, int request)
+	{
+		int rb = 1 << request;
+		int s = inventory & FULL & ~rb;
+		int comp = FULL & ~s & ~rb;
+		int[] tcc = trips.row(c, c);
+		double best = Double.MAX_VALUE;
+		int bestQ = 0;
+		int q = comp;
+		while (true)
+		{
+			double v = tcc[q | rb] + solution.restockValue(c, s | q);
+			if (v < best)
+			{
+				best = v;
+				bestQ = q;
+			}
+			if (q == 0)
+			{
+				break;
+			}
+			q = (q - 1) & comp;
+		}
+		return bestQ | rb;
 	}
 }

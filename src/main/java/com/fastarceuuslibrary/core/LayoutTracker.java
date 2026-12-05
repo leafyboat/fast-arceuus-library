@@ -224,26 +224,4 @@ public final class LayoutTracker
 		}
 		return result;
 	}
-
-	/**
-	 * Books (bit mask) that every remaining candidate places in this bookcase, or -1 when the
-	 * candidates disagree.
-	 */
-	public synchronized int knownBooksAt(int slot)
-	{
-		int found = -1;
-		for (int id = candidates.nextSetBit(0); id >= 0; id = candidates.nextSetBit(id + 1))
-		{
-			int b = ALL[id].booksAt(slot);
-			if (found == -1)
-			{
-				found = b;
-			}
-			else if (b != found)
-			{
-				return -1;
-			}
-		}
-		return found;
-	}
 }

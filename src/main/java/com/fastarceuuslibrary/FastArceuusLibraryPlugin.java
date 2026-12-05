@@ -8,6 +8,8 @@ import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LayoutTracker;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
+import com.fastarceuuslibrary.core.Timing;
+import com.fastarceuuslibrary.core.nav.CollisionGrid;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.plan.Plan;
@@ -99,9 +101,6 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Inject
 	private InventoryAdviceOverlay inventoryOverlay;
 
-	@Inject
-	private TimingLog timingLog;
-
 	@Getter(AccessLevel.PACKAGE)
 	private final LayoutTracker tracker = new LayoutTracker();
 	@Getter(AccessLevel.PACKAGE)
@@ -151,7 +150,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 	private volatile int[] searchedBookcases = new int[0];
 	private int lastPlayerNode = -1;
 	private RouteService.Snapshot lastSnapshot;
-	private RouteService.Settings lastSettings;
+	private MovementSettings lastSettings;
 	private int lastTrackerVersion = -1;
 	private volatile boolean dirty = true;
 
@@ -210,7 +209,6 @@ public class FastArceuusLibraryPlugin extends Plugin
 		searchedBookcases = new int[0];
 		inLibrary = false;
 		clearInventoryAdvice();
-		timingLog.reset();
 		deliveries = 0;
 		firstDelivery = null;
 		lastDelivery = null;
@@ -257,13 +255,11 @@ public class FastArceuusLibraryPlugin extends Plugin
 		loadRequests();
 	}
 
+	// Searches are detected the way RuneLite's Kourend Library plugin does it: the clicked bookshelf,
+	// then the search animation, then the found-book item box or the "nothing useful" message.
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		if (inLibrary)
-		{
-			timingLog.click(event);
-		}
 		if (event.getMenuAction() == MenuAction.GAME_OBJECT_FIRST_OPTION && event.getMenuTarget().contains("Bookshelf"))
 		{
 			WorldView wv = client.getTopLevelWorldView();
@@ -283,10 +279,6 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
-		if (inLibrary)
-		{
-			timingLog.chat(event);
-		}
 		if (event.getType() != ChatMessageType.GAMEMESSAGE)
 		{
 			return;
@@ -351,12 +343,10 @@ public class FastArceuusLibraryPlugin extends Plugin
 		if (!inLibrary)
 		{
 			clearInventoryAdvice();
-			timingLog.reset();
 			return;
 		}
-		timingLog.tick(player);
 
-		RouteService.Settings settings = currentSettings();
+		MovementSettings settings = currentSettings();
 		if (!settings.equals(lastSettings))
 		{
 			lastSettings = settings;
@@ -642,7 +632,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 	}
 
-	private RouteService.Settings currentSettings()
+	private MovementSettings currentSettings()
 	{
 		int agility = 0;
 		if (config.useRailings())
@@ -651,8 +641,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 			int level = client.getRealSkillLevel(Skill.AGILITY);
 			agility = level >= 62 ? 62 : level >= 52 ? 52 : 0;
 		}
-		MovementSettings movement = new MovementSettings(config.running(), config.stairTicks(), config.railingTicks(), agility);
-		return new RouteService.Settings(movement, config.searchTicks(), config.solverThreads());
+		return new MovementSettings(config.running(), Timing.STAIRS, Timing.RAILING, agility);
 	}
 
 	private PlayerState playerState(int node)
@@ -686,11 +675,24 @@ public class FastArceuusLibraryPlugin extends Plugin
 	{
 		int lx = p.getX() - LibraryData.REGION_BASE_X;
 		int ly = p.getY() - LibraryData.REGION_BASE_Y;
-		if (lx < 0 || ly < 0 || lx >= 64 || ly >= 64 || p.getPlane() < 0 || p.getPlane() > 3)
+		int size = CollisionGrid.SIZE;
+		if (lx < 0 || ly < 0 || lx >= size || ly >= size || p.getPlane() < 0 || p.getPlane() >= CollisionGrid.PLANES)
 		{
 			return -1;
 		}
-		return p.getPlane() * 4096 + ly * 64 + lx;
+		return (p.getPlane() * size + ly) * size + lx;
+	}
+
+	/** Chance (percent) that searching the bookcase in {@code slot} finds a book, or -1 if unknown. */
+	int findChancePercent(int slot)
+	{
+		int[] hits = bookcaseHitCounts;
+		int candidates = tracker.candidateCount();
+		if (slot < 0 || slot >= hits.length || candidates <= 0)
+		{
+			return -1;
+		}
+		return (int) Math.round(100.0 * Math.min(candidates, hits[slot]) / candidates);
 	}
 
 	Set<NPC> getCustomerNpcsView()

@@ -1,6 +1,7 @@
 package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.SearchGuide;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
@@ -40,14 +41,6 @@ class RouteService
 		FAILED
 	}
 
-	@Value
-	static class Settings
-	{
-		MovementSettings movement;
-		int searchTicks;
-		int threads;
-	}
-
 	/** Everything the overlays need, published atomically. */
 	@Value
 	static class Snapshot
@@ -74,7 +67,7 @@ class RouteService
 	private final ExecutorService planExecutor = Executors.newSingleThreadExecutor(r -> daemon(r, "fal-planner"));
 
 	// Inputs (guarded by this)
-	private Settings settings;
+	private MovementSettings settings;
 	private Layout layout;
 	private PlayerState state;
 	/** While the layout is unknown: remaining candidate layouts and the tracker's search results. */
@@ -84,13 +77,13 @@ class RouteService
 
 	// Derived (guarded by this)
 	private LibraryGraph graph;
-	private Settings graphSettings;
+	private MovementSettings graphSettings;
 	private RouteCosts costs;
 	private Layout costsLayout;
-	private Settings costsSettings;
+	private MovementSettings costsSettings;
 	private Solution solution;
 	private Layout solutionLayout;
-	private Settings solutionSettings;
+	private MovementSettings solutionSettings;
 	private Status status = Status.NO_LAYOUT;
 	private AtomicBoolean solveCancel = new AtomicBoolean();
 
@@ -115,7 +108,7 @@ class RouteService
 	 * @param newCandidates while {@code newLayout} is null, the candidate layouts (a copy), else null
 	 * @param newSearched   while {@code newLayout} is null, the tracker's search results, else null
 	 */
-	synchronized void update(Settings newSettings, Layout newLayout, PlayerState newState, BitSet newCandidates, int[] newSearched)
+	synchronized void update(MovementSettings newSettings, Layout newLayout, PlayerState newState, BitSet newCandidates, int[] newSearched)
 	{
 		boolean settingsChanged = !Objects.equals(settings, newSettings);
 		boolean layoutChanged = !Objects.equals(layout, newLayout);
@@ -139,7 +132,7 @@ class RouteService
 		schedulePlan();
 	}
 
-	private void startSolve(Layout forLayout, Settings forSettings)
+	private void startSolve(Layout forLayout, MovementSettings forSettings)
 	{
 		AtomicBoolean cancel = new AtomicBoolean();
 		solveCancel = cancel;
@@ -153,12 +146,12 @@ class RouteService
 					return;
 				}
 				TripTable trips = new TripTable(rc);
-				Solution s = new PolicySolver(trips, forSettings.getThreads(), 1e-3, cancel::get).solve(rc);
+				Solution s = new PolicySolver(trips, 1e-3, cancel::get).solve();
 				if (s == null || cancel.get())
 				{
 					return;
 				}
-				log.debug("Solved layout {} in {} ms: {} half-ticks per book", forLayout.id(), s.getSolveMillis(), s.getGain());
+				log.debug("Solved layout {}: {} half-ticks per book", forLayout.id(), s.getGain());
 				synchronized (this)
 				{
 					if (forLayout.equals(layout) && forSettings.equals(settings))
@@ -198,7 +191,7 @@ class RouteService
 
 	private void runPlan()
 	{
-		Settings s;
+		MovementSettings s;
 		Layout l;
 		PlayerState st;
 		Solution sol;
@@ -226,7 +219,7 @@ class RouteService
 				if (g != null && l == null && st != null && st.getPlayerNode() >= 0 && cand != null && done != null)
 				{
 					// Layout unknown: point at the bookcase whose search tells us the most per tick.
-					int search = 2 * s.getSearchTicks();
+					int search = 2 * Timing.SEARCH;
 					SearchGuide.Pick pick = SearchGuide.next(cand, done, SearchGuide.travelFrom(g, st.getPlayerNode()), search);
 					if (pick != null)
 					{
@@ -319,18 +312,18 @@ class RouteService
 		return out;
 	}
 
-	private synchronized LibraryGraph graphFor(Settings s)
+	private synchronized LibraryGraph graphFor(MovementSettings s)
 	{
-		if (graph == null || !Objects.equals(graphSettings.getMovement(), s.getMovement()))
+		if (graph == null || !graphSettings.equals(s))
 		{
-			graph = LibraryGraph.create(s.getMovement());
+			graph = LibraryGraph.create(s);
 			graphSettings = s;
 			costs = null;
 		}
 		return graph;
 	}
 
-	private RouteCosts costsFor(Layout l, Settings s)
+	private RouteCosts costsFor(Layout l, MovementSettings s)
 	{
 		LibraryGraph g = graphFor(s);
 		synchronized (this)
@@ -340,7 +333,7 @@ class RouteService
 				return costs;
 			}
 		}
-		RouteCosts rc = RouteCosts.build(g, l, s.getSearchTicks());
+		RouteCosts rc = RouteCosts.build(g, l, Timing.SEARCH);
 		synchronized (this)
 		{
 			costs = rc;

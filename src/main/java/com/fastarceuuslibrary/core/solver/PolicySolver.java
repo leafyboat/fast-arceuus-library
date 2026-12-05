@@ -1,12 +1,5 @@
 package com.fastarceuuslibrary.core.solver;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -31,19 +24,17 @@ import java.util.function.BooleanSupplier;
  *                  r in S ? R(c, S \ r)
  *                         : min over P subset of ~S with r in P of  trip(c, c, P) + R(c, (S | P) \ r)
  * </pre>
- * Every action is searched exhaustively (3^15-sized subset enumeration per sweep), so the result is
- * the true optimum of the model, not a heuristic. Modified policy iteration with span bounds proves
- * convergence: {@code min(Th - h) <= g <= max(Th - h)}.
- * <p>
- * Dialogue time per book is constant across policies, so it is left out of the optimisation and
- * added only when reporting rates.
+ * Each sweep enumerates every action. Modified policy iteration stops once the span bounds
+ * {@code min(Th - h) <= g <= max(Th - h)} are within the tolerance. Dialogue time per book is the
+ * same for every policy, so it is added only when reporting rates. See
+ * {@code docs/design/optimization-model.md}.
  */
 public final class PolicySolver
 {
-	static final int N = RouteCosts.BOOKS;
-	static final int FULL = HeldKarp.FULL;
-	static final int SIZE = FULL + 1;
-	static final int C = RouteCosts.CUSTOMERS;
+	private static final int N = RouteCosts.BOOKS;
+	private static final int FULL = HeldKarp.FULL;
+	private static final int SIZE = FULL + 1;
+	private static final int C = RouteCosts.CUSTOMERS;
 	private static final int REF_CUSTOMER = 0;
 	private static final int REF_STATE = FULL;
 
@@ -51,7 +42,6 @@ public final class PolicySolver
 	private static final double TAU = 0.7;
 
 	private final TripTable trips;
-	private final int threads;
 	private final double tolerance;
 	private final BooleanSupplier cancelled;
 	private final boolean allowLaps;
@@ -64,107 +54,63 @@ public final class PolicySolver
 	/** Forced-trip choice per (c, request, S): extra books Q (trip is Q | request). */
 	private final char[][][] forcedChoice = new char[C][N][SIZE];
 
-	private int improvementSweeps;
-	private int evaluationSweeps;
-	private double lowerBound;
-	private double upperBound;
-
 	/**
 	 * @param tolerance stop when the optimal gain is pinned within this many half-ticks per book
 	 * @param cancelled polled between sweeps; return true to abort (solve() then returns null)
 	 */
-	public PolicySolver(TripTable trips, int threads, double tolerance, BooleanSupplier cancelled)
+	public PolicySolver(TripTable trips, double tolerance, BooleanSupplier cancelled)
 	{
-		this(trips, threads, tolerance, cancelled, true);
+		this(trips, tolerance, cancelled, true);
 	}
 
 	/**
-	 * @param allowLaps when false, books may only be collected on trips forced by a request (no
-	 *                  restocking between delivering and asking the next customer); for analysis
+	 * @param allowLaps when false, books are only collected on trips forced by a request (no
+	 *                  restocking between delivering and asking the next customer)
 	 */
-	public PolicySolver(TripTable trips, int threads, double tolerance, BooleanSupplier cancelled, boolean allowLaps)
+	public PolicySolver(TripTable trips, double tolerance, BooleanSupplier cancelled, boolean allowLaps)
 	{
-		this.allowLaps = allowLaps;
 		this.trips = trips;
-		this.threads = Math.max(1, threads);
 		this.tolerance = tolerance;
 		this.cancelled = cancelled;
+		this.allowLaps = allowLaps;
 	}
 
-	public static Solution solve(RouteCosts rc, int threads)
+	public Solution solve()
 	{
-		return new PolicySolver(new TripTable(rc), threads, 1e-4, () -> false).solve(rc);
-	}
-
-	public Solution solve(RouteCosts rc)
-	{
-		long start = System.nanoTime();
-		ExecutorService pool = threads > 1 ? Executors.newFixedThreadPool(threads, runnable ->
+		initialiseHeuristic();
+		for (int iter = 0; iter < 200; iter++)
 		{
-			Thread t = new Thread(runnable, "fast-arceuus-library-solver");
-			t.setDaemon(true);
-			t.setPriority(Thread.MIN_PRIORITY);
-			return t;
-		}) : null;
-		try
-		{
-			initialiseHeuristic();
-			boolean converged = false;
-			for (int iter = 0; iter < 200; iter++)
+			if (cancelled.getAsBoolean())
 			{
-				if (cancelled.getAsBoolean())
+				return null;
+			}
+			improve();
+			double[] span = span();
+			if (span[1] - span[0] < tolerance)
+			{
+				return new Solution(h, r, restockChoice, span[0], span[1]);
+			}
+			applyTransform();
+			// Evaluate the improved policy cheaply before improving again.
+			for (int k = 0; k < 400; k++)
+			{
+				if ((k & 31) == 0 && cancelled.getAsBoolean())
 				{
 					return null;
 				}
-				improve(pool);
-				improvementSweeps++;
-				double[] span = span();
-				lowerBound = span[0];
-				upperBound = span[1];
-				if (upperBound - lowerBound < tolerance)
+				evaluateFixed();
+				double[] s = span();
+				applyTransform();
+				if (s[1] - s[0] < tolerance * 0.1)
 				{
-					converged = true;
 					break;
 				}
-				applyTransform();
-				// Evaluate the improved policy cheaply before improving again.
-				for (int k = 0; k < 400; k++)
-				{
-					if ((k & 31) == 0 && cancelled.getAsBoolean())
-					{
-						return null;
-					}
-					evaluateFixed();
-					evaluationSweeps++;
-					double[] s = span();
-					applyTransform();
-					if (s[1] - s[0] < tolerance * 0.1)
-					{
-						break;
-					}
-				}
-			}
-			if (!converged)
-			{
-				// Make the stored restock values R and choices consistent with the final h.
-				improve(pool);
-				improvementSweeps++;
-				double[] span = span();
-				lowerBound = span[0];
-				upperBound = span[1];
 			}
 		}
-		finally
-		{
-			if (pool != null)
-			{
-				pool.shutdownNow();
-			}
-		}
-		double gain = (lowerBound + upperBound) / 2;
-		long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-		return new Solution(rc, trips, h, r, restockChoice, gain, lowerBound, upperBound,
-			improvementSweeps, evaluationSweeps, elapsedMs);
+		// Not converged: make the stored restock values R and choices consistent with the final h.
+		improve();
+		double[] span = span();
+		return new Solution(h, r, restockChoice, span[0], span[1]);
 	}
 
 	/** Start from a sensible guess: value of missing books ~ proportional to how many are missing. */
@@ -188,36 +134,19 @@ public final class PolicySolver
 	}
 
 	/** One full Bellman sweep: u = T h, recording the greedy choices. */
-	private void improve(ExecutorService pool)
+	private void improve()
 	{
-		List<Callable<Void>> restockTasks = new ArrayList<>();
 		for (int c = 0; c < C; c++)
 		{
-			final int cc = c;
-			restockTasks.add(() ->
-			{
-				computeRestock(cc);
-				return null;
-			});
+			computeRestock(c);
 		}
-		runAll(pool, restockTasks);
-
-		List<Callable<Void>> forcedTasks = new ArrayList<>();
 		for (int c = 0; c < C; c++)
 		{
 			for (int req = 0; req < N; req++)
 			{
-				final int cc = c;
-				final int rr = req;
-				forcedTasks.add(() ->
-				{
-					computeForced(cc, rr);
-					return null;
-				});
+				computeForced(c, req);
 			}
 		}
-		runAll(pool, forcedTasks);
-
 		for (int c = 0; c < C; c++)
 		{
 			assemble(c);
@@ -378,41 +307,6 @@ public final class PolicySolver
 			{
 				hc[s] = (1 - TAU) * hc[s] + TAU * (uc[s] - ref);
 			}
-		}
-	}
-
-	private static void runAll(ExecutorService pool, List<Callable<Void>> tasks)
-	{
-		if (pool == null)
-		{
-			for (Callable<Void> t : tasks)
-			{
-				try
-				{
-					t.call();
-				}
-				catch (Exception e)
-				{
-					throw new IllegalStateException(e);
-				}
-			}
-			return;
-		}
-		try
-		{
-			for (Future<Void> f : pool.invokeAll(tasks))
-			{
-				f.get();
-			}
-		}
-		catch (InterruptedException e)
-		{
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Solver interrupted", e);
-		}
-		catch (ExecutionException e)
-		{
-			throw new IllegalStateException(e.getCause());
 		}
 	}
 }

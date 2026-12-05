@@ -28,7 +28,7 @@ public final class InventoryAdvice
 		/** 20% per dose and 70% less drain for 2 minutes. */
 		STAMINA(20),
 		SUPER_ENERGY(20),
-		/** 15% per dose since 19 Aug 2026 (was 10%). */
+		/** 15% per dose. */
 		ENERGY(15);
 
 		/** Run energy restored per dose, in percent. */

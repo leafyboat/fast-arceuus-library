@@ -1,3 +1,27 @@
+/*
+ * Copyright (c) 2018 Abex
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 package com.fastarceuuslibrary.core;
 
 import java.util.HashMap;
@@ -6,7 +30,7 @@ import lombok.Getter;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * Books that live in the library's bookcases.
+ * Books that live in the library's bookcases, as in RuneLite's Kourend Library plugin.
  * <p>
  * The first {@link #REQUESTABLE_COUNT} constants are the books customers ask for; their ordinals
  * double as bit positions in inventory masks. Varlamore Envoy is a quest book that customers never
@@ -14,22 +38,22 @@ import net.runelite.api.gameval.ItemID;
  */
 public enum Book
 {
-	RADAS_CENSUS(ItemID.ARCEUUS_LIBRARY_CENSUSRADA, "Census of King Rada III, by Matthias Vorseth.", "Rada's Census", "Census"),
-	RICKTORS_DIARY_7(ItemID.ARCEUUS_LIBRARY_DIARYRICKTOR7, "Diary of Steklan Ricktor, volume 7.", "Ricktor's Diary 7", "Ricktor"),
-	EATHRAM_RADA_EXTRACT(ItemID.ARCEUUS_LIBRARY_EATHRAMRADA, "An extract from Eathram & Rada, by Anonymous.", "Eathram & Rada extract", "Eathram"),
-	KILLING_OF_A_KING(ItemID.ARCEUUS_LIBRARY_KILLINGKING, "Killing of a King, by Griselle.", "Killing of a King", "Killing"),
-	HOSIDIUS_LETTER(ItemID.ARCEUUS_LIBRARY_HOSIDIUSLETTER, "A letter from Lord Hosidius to the Council of Elders.", "Hosidius Letter", "Hosidius"),
-	WINTERTODT_PARABLE(ItemID.ARCEUUS_LIBRARY_WINTERTODTPARABLE, "The Parable of the Wintertodt, by Anonymous.", "Wintertodt Parable", "Wintertodt"),
-	TWILL_ACCORD(ItemID.ARCEUUS_LIBRARY_TWILLACCORD, "The Royal Accord of Twill.", "Twill Accord", "Twill"),
-	BYRNES_CORONATION_SPEECH(ItemID.ARCEUUS_LIBRARY_BYRNESPEECH, "Speech of King Byrne I, on the occasion of his coronation.", "Byrnes Coronation Speech", "Byrne"),
-	IDEOLOGY_OF_DARKNESS(ItemID.ARCEUUS_LIBRARY_IDEOLOGYDARKNESS, "The Ideology of Darkness, by Philophaire.", "The Ideology of Darkness", "Ideology"),
-	RADAS_JOURNEY(ItemID.ARCEUUS_LIBRARY_RADAJOURNEY, "The Journey of Rada, by Griselle.", "Rada's Journey", "Journey"),
-	TRANSVERGENCE_THEORY(ItemID.ARCEUUS_LIBRARY_TRANSVERGENCETHEORY, "The Theory of Transvergence, by Amon Ducot.", "Transvergence Theory", "Transvergence"),
-	TRISTESSAS_TRAGEDY(ItemID.ARCEUUS_LIBRARY_TRISTESSATRAGEDY, "The Tragedy of Tristessa.", "Tristessa's Tragedy", "Tristessa"),
-	TREACHERY_OF_ROYALTY(ItemID.ARCEUUS_LIBRARY_TREACHERYROYALTY, "The Treachery of Royalty, by Professor Answith.", "The Treachery of Royalty", "Treachery"),
-	TRANSPORTATION_INCANTATIONS(ItemID.ARCEUUS_LIBRARY_TELEPORTUNLOCK, "Transportation Incantations, by Amon Ducot.", "Transportation Incantations", "Transport"),
-	SOUL_JOURNEY(ItemID.ARCEUUS_LIBRARY_SOULBEARERBOOK, "The Journey of Souls, by Aretha.", "Soul Journey", "Soul"),
-	VARLAMORE_ENVOY(ItemID.HOSIDIUSQUEST_BOOK, "The Envoy to Varlamore, by Deryk Paulson.", "Varlamore Envoy", "Envoy");
+	RADAS_CENSUS(ItemID.ARCEUUS_LIBRARY_CENSUSRADA, "Census of King Rada III, by Matthias Vorseth.", "Census"),
+	RICKTORS_DIARY_7(ItemID.ARCEUUS_LIBRARY_DIARYRICKTOR7, "Diary of Steklan Ricktor, volume 7.", "Ricktor"),
+	EATHRAM_RADA_EXTRACT(ItemID.ARCEUUS_LIBRARY_EATHRAMRADA, "An extract from Eathram & Rada, by Anonymous.", "Eathram"),
+	KILLING_OF_A_KING(ItemID.ARCEUUS_LIBRARY_KILLINGKING, "Killing of a King, by Griselle.", "Killing"),
+	HOSIDIUS_LETTER(ItemID.ARCEUUS_LIBRARY_HOSIDIUSLETTER, "A letter from Lord Hosidius to the Council of Elders.", "Hosidius"),
+	WINTERTODT_PARABLE(ItemID.ARCEUUS_LIBRARY_WINTERTODTPARABLE, "The Parable of the Wintertodt, by Anonymous.", "Wintertodt"),
+	TWILL_ACCORD(ItemID.ARCEUUS_LIBRARY_TWILLACCORD, "The Royal Accord of Twill.", "Twill"),
+	BYRNES_CORONATION_SPEECH(ItemID.ARCEUUS_LIBRARY_BYRNESPEECH, "Speech of King Byrne I, on the occasion of his coronation.", "Byrne"),
+	IDEOLOGY_OF_DARKNESS(ItemID.ARCEUUS_LIBRARY_IDEOLOGYDARKNESS, "The Ideology of Darkness, by Philophaire.", "Ideology"),
+	RADAS_JOURNEY(ItemID.ARCEUUS_LIBRARY_RADAJOURNEY, "The Journey of Rada, by Griselle.", "Journey"),
+	TRANSVERGENCE_THEORY(ItemID.ARCEUUS_LIBRARY_TRANSVERGENCETHEORY, "The Theory of Transvergence, by Amon Ducot.", "Transvergence"),
+	TRISTESSAS_TRAGEDY(ItemID.ARCEUUS_LIBRARY_TRISTESSATRAGEDY, "The Tragedy of Tristessa.", "Tristessa"),
+	TREACHERY_OF_ROYALTY(ItemID.ARCEUUS_LIBRARY_TREACHERYROYALTY, "The Treachery of Royalty, by Professor Answith.", "Treachery"),
+	TRANSPORTATION_INCANTATIONS(ItemID.ARCEUUS_LIBRARY_TELEPORTUNLOCK, "Transportation Incantations, by Amon Ducot.", "Transport"),
+	SOUL_JOURNEY(ItemID.ARCEUUS_LIBRARY_SOULBEARERBOOK, "The Journey of Souls, by Aretha.", "Soul"),
+	VARLAMORE_ENVOY(ItemID.HOSIDIUSQUEST_BOOK, "The Envoy to Varlamore, by Deryk Paulson.", "Envoy");
 
 	/** Number of books a customer can request (all but Varlamore Envoy). */
 	public static final int REQUESTABLE_COUNT = 15;
@@ -39,15 +63,12 @@ public enum Book
 
 	private static final Book[] VALUES = values();
 	private static final Map<Integer, Book> BY_ITEM = new HashMap<>();
-	private static final Map<String, Book> BY_NAME = new HashMap<>();
 
 	static
 	{
 		for (Book b : VALUES)
 		{
 			BY_ITEM.put(b.itemId, b);
-			BY_NAME.put(normalize(b.title), b);
-			BY_NAME.put(normalize(b.displayName), b);
 		}
 	}
 
@@ -58,19 +79,14 @@ public enum Book
 	@Getter
 	private final String title;
 
-	/** Common name, as in the item name and RuneLite's Kourend Library plugin. */
-	@Getter
-	private final String displayName;
-
 	/** Short label used in overlays. */
 	@Getter
 	private final String shortName;
 
-	Book(int itemId, String title, String displayName, String shortName)
+	Book(int itemId, String title, String shortName)
 	{
 		this.itemId = itemId;
 		this.title = title;
-		this.displayName = displayName;
 		this.shortName = shortName;
 	}
 
@@ -92,12 +108,6 @@ public enum Book
 	public static Book byItemId(int itemId)
 	{
 		return BY_ITEM.get(itemId);
-	}
-
-	/** Book with this full title or common name, ignoring case, spacing and trailing punctuation; or null. */
-	public static Book byName(String name)
-	{
-		return name == null ? null : BY_NAME.get(normalize(name));
 	}
 
 	/**

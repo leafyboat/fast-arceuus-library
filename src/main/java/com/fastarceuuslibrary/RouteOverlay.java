@@ -91,8 +91,6 @@ class RouteOverlay extends Overlay
 			renderAllBooks(g, wv, plane, layout, planned);
 		}
 
-		// By default only the next stop is shown: the plan is recomputed after every search, so later
-		// stops are just the current forecast. "Show full route" draws the whole trip.
 		boolean full = config.showFullRoute();
 		boolean followUp = full && config.showFollowUp();
 		if (config.showPath())
@@ -147,14 +145,8 @@ class RouteOverlay extends Overlay
 		{
 			drawPath(g, wv, snap.getGraph().getNav(), plane, plugin.getPlayerLegPath(), config.nextColor());
 		}
-		int[] hits = plugin.getBookcaseHitCounts();
-		int candidates = plugin.getTracker().candidateCount();
-		String text = "Search";
-		if (hits.length > stop.getSlot() && candidates > 0)
-		{
-			text += " (" + Math.round(100.0 * Math.min(candidates, hits[stop.getSlot()]) / candidates) + "%)";
-		}
-		drawStop(g, wv, plane, stop, config.nextColor(), text);
+		int chance = plugin.findChancePercent(stop.getSlot());
+		drawStop(g, wv, plane, stop, config.nextColor(), chance < 0 ? "Search" : "Search (" + chance + "%)");
 	}
 
 	/** Highlights the customers who might be waiting on a book we haven't seen requested. */
@@ -164,20 +156,24 @@ class RouteOverlay extends Overlay
 		for (NPC npc : plugin.getCustomerNpcsView())
 		{
 			Customer c = Customer.byNpcId(npc.getId());
-			if (c == null || (candidates & (1 << c.ordinal())) == 0)
+			if (c != null && (candidates & (1 << c.ordinal())) != 0)
 			{
-				continue;
+				highlightNpc(g, npc, text, config.nextColor());
 			}
-			Polygon poly = npc.getCanvasTilePoly();
-			if (poly != null)
-			{
-				OverlayUtil.renderPolygon(g, poly, config.nextColor());
-			}
-			Point textLoc = npc.getCanvasTextLocation(g, text, npc.getLogicalHeight() + 40);
-			if (textLoc != null)
-			{
-				OverlayUtil.renderTextLocation(g, textLoc, text, config.nextColor());
-			}
+		}
+	}
+
+	private static void highlightNpc(Graphics2D g, NPC npc, String text, Color color)
+	{
+		Polygon poly = npc.getCanvasTilePoly();
+		if (poly != null)
+		{
+			OverlayUtil.renderPolygon(g, poly, color);
+		}
+		Point textLoc = npc.getCanvasTextLocation(g, text, npc.getLogicalHeight() + 40);
+		if (textLoc != null)
+		{
+			OverlayUtil.renderTextLocation(g, textLoc, text, color);
 		}
 	}
 
@@ -231,16 +227,7 @@ class RouteOverlay extends Overlay
 		{
 			if (npc.getId() == stop.getCustomer().getNpcId())
 			{
-				Polygon poly = npc.getCanvasTilePoly();
-				if (poly != null)
-				{
-					OverlayUtil.renderPolygon(g, poly, color);
-				}
-				Point textLoc = npc.getCanvasTextLocation(g, text, npc.getLogicalHeight() + 40);
-				if (textLoc != null)
-				{
-					OverlayUtil.renderTextLocation(g, textLoc, text, color);
-				}
+				highlightNpc(g, npc, text, color);
 				return;
 			}
 		}

@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * Measures how long the library's actions take, to the tick, from the plugin's timing log
- * ({@code FAL timing} lines, written by TimingLog when debug logging is on).
+ * ({@code FAL timing} lines, written by the developer-only TimingLogPlugin).
  * <p>
  * Every action is measured the way the route model counts it: ticks lost compared with running on.
  * The clock starts when the player reaches the tile they act from, or the tick after the click if they

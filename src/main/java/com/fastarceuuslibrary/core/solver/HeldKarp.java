@@ -5,22 +5,19 @@ import java.util.Arrays;
 /**
  * Exact shortest paths through every subset of books (Held-Karp dynamic programming).
  * <p>
- * {@code cost(mask, j)} is the cheapest time to start at a fixed origin, search every book in
+ * {@code dp[mask][j]} is the cheapest time to start at a fixed origin, search every book in
  * {@code mask} exactly once in any order, and finish having just searched book {@code j}. With 15
- * books that is 2^15 x 15 states and about 7M transitions: milliseconds, so the "travelling
- * salesman" part of the problem is solved exactly, not approximated.
+ * books that is 2^15 x 15 states and about 7M transitions, which takes milliseconds.
  */
 public final class HeldKarp
 {
 	static final int N = RouteCosts.BOOKS;
 	static final int FULL = (1 << N) - 1;
-	static final int INF = Integer.MAX_VALUE / 4;
+	private static final int INF = Integer.MAX_VALUE / 4;
 
 	private final int[] dp;
 	private final int[][] bookToBook;
-	private final int[] startToBook;
 	private final int searchCost;
-	private final int allowed;
 
 	/**
 	 * @param startToBook time from the origin to each book (INF = unreachable or excluded)
@@ -29,9 +26,7 @@ public final class HeldKarp
 	public HeldKarp(int[] startToBook, int[][] bookToBook, int searchCost, int allowed)
 	{
 		this.bookToBook = bookToBook;
-		this.startToBook = startToBook;
 		this.searchCost = searchCost;
-		this.allowed = allowed;
 		this.dp = new int[(FULL + 1) * N];
 		Arrays.fill(dp, INF);
 
@@ -74,19 +69,28 @@ public final class HeldKarp
 		}
 	}
 
-	public int cost(int mask, int last)
-	{
-		return dp[mask * N + last];
-	}
-
 	/** Cheapest time to search every book in {@code mask} and then reach a target with the given costs. */
 	public int costThen(int mask, int[] bookToTarget)
+	{
+		int last = bestLast(mask, bookToTarget);
+		return last < 0 ? INF : dp[mask * N + last] + bookToTarget[last];
+	}
+
+	/** Visiting order (book ordinals) achieving {@link #costThen}. */
+	public int[] orderThen(int mask, int[] bookToTarget)
+	{
+		return order(mask, bestLast(mask, bookToTarget));
+	}
+
+	/** The last book of the cheapest order through {@code mask} to the target, or -1 if none is reachable. */
+	private int bestLast(int mask, int[] bookToTarget)
 	{
 		if (mask == 0)
 		{
 			throw new IllegalArgumentException("empty mask");
 		}
 		int best = INF;
+		int last = -1;
 		int base = mask * N;
 		int m = mask;
 		while (m != 0)
@@ -97,33 +101,14 @@ public final class HeldKarp
 			if (v < best)
 			{
 				best = v;
-			}
-		}
-		return best;
-	}
-
-	/** Visiting order (book ordinals) achieving {@link #costThen}. */
-	public int[] orderThen(int mask, int[] bookToTarget)
-	{
-		int best = INF;
-		int last = -1;
-		int m = mask;
-		while (m != 0)
-		{
-			int j = Integer.numberOfTrailingZeros(m);
-			m &= m - 1;
-			int v = dp[mask * N + j] + bookToTarget[j];
-			if (v < best)
-			{
-				best = v;
 				last = j;
 			}
 		}
-		return order(mask, last);
+		return last;
 	}
 
 	/** Visiting order (book ordinals) that searches {@code mask} and ends at {@code last}. */
-	public int[] order(int mask, int last)
+	private int[] order(int mask, int last)
 	{
 		int[] order = new int[Integer.bitCount(mask)];
 		int pos = order.length - 1;
@@ -158,15 +143,5 @@ public final class HeldKarp
 			cur = found;
 		}
 		return order;
-	}
-
-	public int getAllowed()
-	{
-		return allowed;
-	}
-
-	int[] getStartToBook()
-	{
-		return startToBook;
 	}
 }

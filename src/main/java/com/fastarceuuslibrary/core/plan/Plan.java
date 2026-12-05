@@ -92,17 +92,4 @@ public final class Plan
 	{
 		return new Plan(Reason.NO_LAYOUT, Collections.singletonList(stop), Collections.emptyList(), halfTicks, false);
 	}
-
-	public int extraBooks()
-	{
-		int n = 0;
-		for (Stop s : stops)
-		{
-			if (s.getType() == StopType.SEARCH)
-			{
-				n++;
-			}
-		}
-		return reason == Reason.FETCH ? Math.max(0, n - 1) : n;
-	}
 }

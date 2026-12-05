@@ -13,7 +13,6 @@ public class SolveBenchmark
 {
 	public static void main(String[] args)
 	{
-		int threads = args.length > 0 ? Integer.parseInt(args[0]) : 1;
 		LibraryGraph g = LibraryGraph.create(MovementSettings.defaults());
 		for (int id : new int[]{0, 777, 1500})
 		{
@@ -23,11 +22,10 @@ public class SolveBenchmark
 			long t1 = System.nanoTime();
 			TripTable tt = new TripTable(rc);
 			long t2 = System.nanoTime();
-			Solution s = new PolicySolver(tt, threads, 1e-3, () -> false).solve(rc);
+			Solution s = new PolicySolver(tt, 1e-3, () -> false).solve();
 			long t3 = System.nanoTime();
-			System.out.printf("layout %d: costs %.0f ms, trips %.0f ms, solve %.0f ms (%d improve, %d eval); gain %.4f [%.4f, %.4f] half-ticks; %.1f ticks/book; %.0f books/h (tick-perfect)%n",
-				id, (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6, s.getImprovementSweeps(), s.getEvaluationSweeps(),
-				s.getGain(), s.getGainLowerBound(), s.getGainUpperBound(), s.ticksPerBook(0), s.booksPerHour(Timing.DIALOGUE_PER_BOOK));
+			System.out.printf("layout %d: costs %.0f ms, trips %.0f ms, solve %.0f ms; gain %.4f [%.4f, %.4f] half-ticks; %.1f ticks/book; %.0f books/h (tick-perfect)%n",
+				id, (t1 - t0) / 1e6, (t2 - t1) / 1e6, (t3 - t2) / 1e6, s.getGain(), s.getGainLowerBound(), s.getGainUpperBound(), s.ticksPerBook(0), s.booksPerHour(Timing.DIALOGUE_PER_BOOK));
 		}
 	}
 }

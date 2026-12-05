@@ -22,22 +22,6 @@ public class PlayerState
 	 */
 	int unknownRequestFrom;
 
-	public PlayerState(int playerNode, int inventory, int requestCustomer, int requestBook, int lastHelped, int unknownRequestFrom)
-	{
-		this.playerNode = playerNode;
-		this.inventory = inventory;
-		this.requestCustomer = requestCustomer;
-		this.requestBook = requestBook;
-		this.lastHelped = lastHelped;
-		this.unknownRequestFrom = unknownRequestFrom;
-	}
-
-	/** State with a known request (or known absence of one). */
-	public PlayerState(int playerNode, int inventory, int requestCustomer, int requestBook, int lastHelped)
-	{
-		this(playerNode, inventory, requestCustomer, requestBook, lastHelped, 0);
-	}
-
 	public boolean isRequestKnown()
 	{
 		return unknownRequestFrom == 0;

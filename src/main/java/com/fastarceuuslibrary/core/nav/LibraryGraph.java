@@ -13,30 +13,25 @@ import java.util.Map;
  */
 public final class LibraryGraph
 {
+	/** Distance fields kept per physical bookcase (LRU); one field is 128 KB. */
+	private static final int MAX_CACHED_SLOTS = 48;
+
 	private final NavGraph nav;
 	private final int[][] slotTiles = new int[LibraryData.SLOT_COUNT][];
 	private final int[][] customerTiles = new int[Customer.COUNT][];
-	/** LRU cache of fields by physical slot; one field is 128 KB, so keep only what the current layout needs. */
-	private final Map<Integer, DistanceField> slotFields;
+	private final Map<Integer, DistanceField> slotFields = new LinkedHashMap<Integer, DistanceField>(64, 0.75f, true)
+	{
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<Integer, DistanceField> eldest)
+		{
+			return size() > MAX_CACHED_SLOTS;
+		}
+	};
 	private final DistanceField[] customerFields = new DistanceField[Customer.COUNT];
 
 	public LibraryGraph(NavGraph nav)
 	{
-		this(nav, 48);
-	}
-
-	/** @param maxCachedSlots distance fields kept per physical bookcase (LRU) */
-	public LibraryGraph(NavGraph nav, int maxCachedSlots)
-	{
 		this.nav = nav;
-		this.slotFields = new LinkedHashMap<Integer, DistanceField>(64, 0.75f, true)
-		{
-			@Override
-			protected boolean removeEldestEntry(Map.Entry<Integer, DistanceField> eldest)
-			{
-				return size() > maxCachedSlots;
-			}
-		};
 		CollisionGrid g = nav.getGrid();
 		for (int slot = 0; slot < LibraryData.SLOT_COUNT; slot++)
 		{

@@ -187,7 +187,7 @@ public final class LayoutMemory
 			}
 			catch (NumberFormatException ignored)
 			{
-				// skip
+				// A malformed entry is dropped; the layout is found again by searching.
 			}
 		}
 	}
