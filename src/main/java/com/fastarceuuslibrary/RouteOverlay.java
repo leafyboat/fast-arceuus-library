@@ -72,6 +72,10 @@ class RouteOverlay extends Overlay
 			{
 				renderSearchHints(g, wv, plane);
 			}
+			if (config.guideSearch() && snap.getGraph() != null)
+			{
+				renderSearchGuide(g, wv, plane, snap);
+			}
 			return null;
 		}
 		NavGraph nav = snap.getGraph().getNav();
@@ -130,6 +134,29 @@ class RouteOverlay extends Overlay
 		return null;
 	}
 
+	/** While the layout is unknown: the bookcase to search next, and the path to it. */
+	private void renderSearchGuide(Graphics2D g, WorldView wv, int plane, RouteService.Snapshot snap)
+	{
+		List<Plan.Stop> stops = snap.getPlan().getStops();
+		if (stops.isEmpty() || stops.get(0).getType() != Plan.StopType.EXPLORE)
+		{
+			return;
+		}
+		Plan.Stop stop = stops.get(0);
+		if (config.showPath())
+		{
+			drawPath(g, wv, snap.getGraph().getNav(), plane, plugin.getPlayerLegPath(), config.nextColor());
+		}
+		int[] hits = plugin.getBookcaseHitCounts();
+		int candidates = plugin.getTracker().candidateCount();
+		String text = "Search";
+		if (hits.length > stop.getSlot() && candidates > 0)
+		{
+			text += " (" + Math.round(100.0 * Math.min(candidates, hits[stop.getSlot()]) / candidates) + "%)";
+		}
+		drawStop(g, wv, plane, stop, config.nextColor(), text);
+	}
+
 	/** Highlights the customers who might be waiting on a book we haven't seen requested. */
 	private void renderRequestCheck(Graphics2D g, int candidates)
 	{
@@ -162,6 +189,8 @@ class RouteOverlay extends Overlay
 				return s.getBook().getShortName();
 			case DELIVER:
 				return "Deliver " + s.getBook().getShortName();
+			case EXPLORE:
+				return "Search";
 			default:
 				return "Ask " + s.getCustomer().getDisplayName();
 		}
@@ -169,7 +198,7 @@ class RouteOverlay extends Overlay
 
 	private void drawStop(Graphics2D g, WorldView wv, int plane, Plan.Stop stop, Color color, String text)
 	{
-		if (stop.getType() == Plan.StopType.SEARCH)
+		if (stop.isBookcase())
 		{
 			int slot = stop.getSlot();
 			if (LibraryData.plane(slot) != plane)

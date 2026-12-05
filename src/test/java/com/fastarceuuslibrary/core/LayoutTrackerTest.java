@@ -16,7 +16,7 @@ public class LayoutTrackerTest
 	{
 		Layout truth = Layout.byId(1234);
 		LayoutTracker t = new LayoutTracker();
-		t.observe(truth.slotOf(Book.TWILL_ACCORD), Book.TWILL_ACCORD, 0);
+		t.observe(truth.slotOf(Book.TWILL_ACCORD), Book.TWILL_ACCORD);
 		assertTrue(t.candidateCount() <= 5);
 		assertTrue(t.candidateCount() >= 1);
 	}
@@ -35,7 +35,7 @@ public class LayoutTrackerTest
 				int slot = rng.nextInt(LibraryData.SLOT_COUNT);
 				int books = truth.booksAt(slot);
 				Book found = books == 0 ? null : Book.byOrdinal(Integer.numberOfTrailingZeros(books));
-				t.observe(slot, found, 0);
+				t.observe(slot, found);
 				searches++;
 			}
 			Layout solved = t.solved();
@@ -45,17 +45,33 @@ public class LayoutTrackerTest
 	}
 
 	@Test
-	public void emptySearchIsExplainedByCarriedBook()
+	public void emptySearchRulesOutEveryLayoutWithABookThere()
 	{
 		Layout truth = Layout.byId(42);
 		LayoutTracker t = new LayoutTracker();
-		int slot = truth.slotOf(Book.SOUL_JOURNEY);
-		// An empty result while carrying the book must not rule out the true layout.
-		t.observe(slot, null, Book.SOUL_JOURNEY.bit());
-		t.observe(truth.slotOf(Book.RADAS_CENSUS), Book.RADAS_CENSUS, 0);
-		t.observe(truth.slotOf(Book.HOSIDIUS_LETTER), Book.HOSIDIUS_LETTER, 0);
-		assertNotNull(t.solved());
-		assertTrue(t.solved().sameRequestablePlacement(truth));
+		// A held book still shows when searched, so an empty bookcase rules out the layouts that put
+		// any requestable book in it, held or not.
+		int empty = 0;
+		while (truth.booksAt(empty) != 0)
+		{
+			empty++;
+		}
+		t.observe(empty, null);
+		assertEquals(LibraryData.LAYOUT_COUNT - countLayoutsWithRequestableBookAt(empty), t.candidateCount());
+		// Varlamore Envoy may come up empty, so it doesn't rule anything out.
+		LayoutTracker u = new LayoutTracker();
+		u.observe(truth.slotOf(Book.VARLAMORE_ENVOY), null);
+		assertTrue(u.candidates().get(truth.id()));
+	}
+
+	private static int countLayoutsWithRequestableBookAt(int slot)
+	{
+		int n = 0;
+		for (int id = 0; id < LibraryData.LAYOUT_COUNT; id++)
+		{
+			n += (Layout.byId(id).booksAt(slot) & ~Book.VARLAMORE_ENVOY.bit()) != 0 ? 1 : 0;
+		}
+		return n;
 	}
 
 	@Test
@@ -77,7 +93,7 @@ public class LayoutTrackerTest
 			}
 		}
 		assertNotNull(moved);
-		t.observe(after.slotOf(moved), moved, 0);
+		t.observe(after.slotOf(moved), moved);
 		assertTrue(t.candidateCount() >= 1 && t.candidateCount() <= 5);
 		observeUntilSolved(t, after);
 		assertTrue(t.solved().sameRequestablePlacement(after));
@@ -91,7 +107,7 @@ public class LayoutTrackerTest
 			{
 				return;
 			}
-			t.observe(truth.slotOf(b), b, 0);
+			t.observe(truth.slotOf(b), b);
 		}
 		assertNotNull(t.solved());
 	}
@@ -111,8 +127,8 @@ public class LayoutTrackerTest
 			}
 		}
 		int versionBefore = t.getVersion();
-		t.observe(empty, null, 0);
-		t.observe(found, Book.TWILL_ACCORD, 0);
+		t.observe(empty, null);
+		t.observe(found, Book.TWILL_ACCORD);
 		assertTrue(t.getVersion() > versionBefore);
 		int[] searched = t.searchedBookcases();
 		assertEquals(LayoutTracker.EMPTY, searched[LibraryData.physical(empty)]);
@@ -126,7 +142,7 @@ public class LayoutTrackerTest
 
 		// Searching the same empty bookcase again still refreshes listeners.
 		int v = t.getVersion();
-		t.observe(empty, null, 0);
+		t.observe(empty, null);
 		assertTrue(t.getVersion() > v);
 
 		t.reset();
@@ -138,7 +154,7 @@ public class LayoutTrackerTest
 	{
 		LayoutTracker t = new LayoutTracker();
 		Layout truth = Layout.byId(5);
-		t.observe(truth.slotOf(Book.RADAS_CENSUS), Book.RADAS_CENSUS, 0);
+		t.observe(truth.slotOf(Book.RADAS_CENSUS), Book.RADAS_CENSUS);
 		t.reset();
 		assertEquals(LibraryData.LAYOUT_COUNT, t.candidateCount());
 		assertNull(t.solved());

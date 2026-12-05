@@ -60,6 +60,17 @@ tasks.register('analyze', JavaExec) {
 	}
 }
 
+// Other offline tools in src/test/java/.../tools, e.g.
+// ./gradlew tool -Pmain=SearchGuideCompare -Pargs="7 0"
+tasks.register('tool', JavaExec) {
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fastarceuuslibrary.tools.' + (project.findProperty('main') ?: 'SearchGuideCompare')
+	jvmArgs '-Xmx3g'
+	if (project.hasProperty('args')) {
+		args project.property('args').toString().split('\\s+')
+	}
+}
+
 tasks.register('shadowJar', Jar) {
 	dependsOn configurations.testRuntimeClasspath
 	manifest {

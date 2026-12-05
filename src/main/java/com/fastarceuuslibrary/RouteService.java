@@ -1,6 +1,7 @@
 package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.SearchGuide;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
@@ -13,6 +14,7 @@ import com.fastarceuuslibrary.core.solver.RouteCosts;
 import com.fastarceuuslibrary.core.solver.Solution;
 import com.fastarceuuslibrary.core.solver.TripTable;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -75,6 +77,9 @@ class RouteService
 	private Settings settings;
 	private Layout layout;
 	private PlayerState state;
+	/** While the layout is unknown: remaining candidate layouts and the tracker's search results. */
+	private BitSet candidates;
+	private int[] searched;
 	private boolean planQueued;
 
 	// Derived (guarded by this)
@@ -104,14 +109,21 @@ class RouteService
 		return snapshot;
 	}
 
-	/** Called from the client thread whenever settings, layout or player state change. */
-	synchronized void update(Settings newSettings, Layout newLayout, PlayerState newState)
+	/**
+	 * Called from the client thread whenever settings, layout or player state change.
+	 *
+	 * @param newCandidates while {@code newLayout} is null, the candidate layouts (a copy), else null
+	 * @param newSearched   while {@code newLayout} is null, the tracker's search results, else null
+	 */
+	synchronized void update(Settings newSettings, Layout newLayout, PlayerState newState, BitSet newCandidates, int[] newSearched)
 	{
 		boolean settingsChanged = !Objects.equals(settings, newSettings);
 		boolean layoutChanged = !Objects.equals(layout, newLayout);
 		settings = newSettings;
 		layout = newLayout;
 		state = newState;
+		candidates = newCandidates;
+		searched = newSearched;
 
 		if (settingsChanged || layoutChanged)
 		{
@@ -191,12 +203,16 @@ class RouteService
 		PlayerState st;
 		Solution sol;
 		Status stat;
+		BitSet cand;
+		int[] done;
 		synchronized (this)
 		{
 			planQueued = false;
 			s = settings;
 			l = layout;
 			st = state;
+			cand = candidates;
+			done = searched;
 			stat = status;
 			sol = (solution != null && Objects.equals(solutionLayout, l) && Objects.equals(solutionSettings, s)) ? solution : null;
 		}
@@ -204,8 +220,22 @@ class RouteService
 		{
 			if (s == null || l == null || st == null)
 			{
-				snapshot = new Snapshot(stat, l, s == null ? null : graphFor(s), null, Plan.none(),
-					Collections.emptyList(), Collections.emptyList(), st, new int[0]);
+				LibraryGraph g = s == null ? null : graphFor(s);
+				Plan plan = Plan.none();
+				int[] firstLeg = new int[0];
+				if (g != null && l == null && st != null && st.getPlayerNode() >= 0 && cand != null && done != null)
+				{
+					// Layout unknown: point at the bookcase whose search tells us the most per tick.
+					int search = 2 * s.getSearchTicks();
+					SearchGuide.Pick pick = SearchGuide.next(cand, done, SearchGuide.travelFrom(g, st.getPlayerNode()), search);
+					if (pick != null)
+					{
+						Plan.Stop stop = Plan.Stop.explore(pick.getSlot(), g.slotTiles(pick.getSlot()));
+						plan = Plan.explore(stop, pick.getTravel() + search);
+						firstLeg = walkedPath(g, fieldFor(g, stop), st.getPlayerNode(), stop);
+					}
+				}
+				snapshot = new Snapshot(stat, l, g, null, plan, Collections.emptyList(), Collections.emptyList(), st, firstLeg);
 				return;
 			}
 			LibraryGraph g = graphFor(s);
@@ -256,7 +286,7 @@ class RouteService
 
 	static DistanceField fieldFor(LibraryGraph g, Plan.Stop stop)
 	{
-		if (stop.getType() == Plan.StopType.SEARCH)
+		if (stop.isBookcase())
 		{
 			return g.fieldToSlot(stop.getSlot());
 		}

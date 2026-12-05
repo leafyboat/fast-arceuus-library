@@ -18,14 +18,11 @@ public final class LayoutTracker
 	{
 		final int physicalSlot;
 		final Book book;
-		/** Books the player was carrying, which might explain an empty search. */
-		final int carriedMask;
 
-		Observation(int physicalSlot, Book book, int carriedMask)
+		Observation(int physicalSlot, Book book)
 		{
 			this.physicalSlot = physicalSlot;
 			this.book = book;
-			this.carriedMask = carriedMask;
 		}
 	}
 
@@ -89,14 +86,16 @@ public final class LayoutTracker
 	/**
 	 * Record a search.
 	 *
-	 * @param slot        any slot index of the bookcase searched
-	 * @param book        the book found, or null for "You don't find anything useful here."
-	 * @param carriedMask books the player was carrying at the time (bit per {@link Book#ordinal()})
+	 * A book the player already holds still shows up ("You find: ... You already have a copy."), so an
+	 * empty result means the bookcase really has no book.
+	 *
+	 * @param slot any slot index of the bookcase searched
+	 * @param book the book found, or null for "You don't find anything useful here."
 	 * @return true if the set of candidate layouts changed
 	 */
-	public synchronized boolean observe(int slot, Book book, int carriedMask)
+	public synchronized boolean observe(int slot, Book book)
 	{
-		Observation obs = new Observation(LibraryData.physical(slot), book, carriedMask);
+		Observation obs = new Observation(LibraryData.physical(slot), book);
 		BitSet before = (BitSet) candidates.clone();
 		applyObservation(obs);
 		if (!candidates.isEmpty() && book != null)
@@ -143,14 +142,20 @@ public final class LayoutTracker
 		{
 			return (placed & obs.book.bit()) != 0;
 		}
-		// Empty result: the layout must have nothing here, unless what it has here can come up
-		// empty anyway (Varlamore Envoy outside its quest, or a book the player already carries).
-		return (placed & ~(Book.VARLAMORE_ENVOY.bit() | obs.carriedMask)) == 0;
+		// Empty result: the layout must have nothing here, unless it's Varlamore Envoy, which only
+		// shows up for players who have started its quest.
+		return (placed & ~Book.VARLAMORE_ENVOY.bit()) == 0;
 	}
 
 	public synchronized int candidateCount()
 	{
 		return candidates.cardinality();
+	}
+
+	/** Copy of the remaining candidate layout ids. */
+	public synchronized BitSet candidates()
+	{
+		return (BitSet) candidates.clone();
 	}
 
 	/** Monotonic counter that changes whenever the candidate set changes. */

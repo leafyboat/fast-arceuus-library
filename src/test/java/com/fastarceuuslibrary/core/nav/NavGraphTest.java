@@ -207,4 +207,23 @@ public class NavGraphTest
 		}
 		return java.util.Arrays.copyOf(buf, n);
 	}
+
+	@Test
+	public void forwardDistancesMatchBackwardOnes()
+	{
+		LibraryGraph g = LibraryGraph.create(MovementSettings.defaults());
+		NavGraph nav = g.getNav();
+		// Includes one-way railing jumps, so going up and coming down differ.
+		int ring = g.slotTiles(170)[0];
+		int customer = g.customerTiles(GRACKLEBONE)[0];
+		int[] fromRing = nav.distancesFrom(ring);
+		int[] fromCustomer = nav.distancesFrom(customer);
+		for (int slot = 0; slot < LibraryData.SLOT_COUNT; slot += 5)
+		{
+			DistanceField to = g.fieldToSlot(slot);
+			assertEquals(to.distance(ring), fromRing[g.slotTiles(slot)[0]]);
+			assertEquals(to.distance(customer), fromCustomer[g.slotTiles(slot)[0]]);
+		}
+		assertTrue("railing down is quicker than walking up", fromRing[customer] < fromCustomer[ring]);
+	}
 }

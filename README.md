@@ -10,11 +10,14 @@ who you last helped) it shows which books to grab, in what order, and when a res
 
 ## How it works (short version)
 
-1. **Find the layout.** Search a few bookcases. The plugin narrows 1,765 possible layouts down to one.
+1. **Find the layout.** The plugin points at the bookcase whose search narrows the 1,765 possible
+   layouts down most for the walk (about 35 s from scratch on average), until one is left.
 2. **Solve (~2 s, in the background).** It runs an exact Held-Karp route through every subset of the 15
    books plus average-cost policy iteration over 98,304 (customer, inventory) states.
 3. **Guide.** It draws the route on the ground and numbers the bookcases. Re-planning happens instantly
    whenever your inventory or request changes.
+4. **Inventory hints.** It boxes your reward books when you're on a long run (read them on the way, it
+   costs no time) or need the space, and boxes the right energy potion when your run energy gets low.
 
 Under the model, averaged over 24 sampled layouts:
 
@@ -40,6 +43,7 @@ compliance notes, and a logbook.
 ./gradlew test       # unit tests
 ./gradlew run        # launch RuneLite with the plugin (developer mode)
 ./gradlew analyze    # offline strategy comparison across layouts
+./gradlew tool -Pmain=SearchGuideCompare -Pargs=7   # compare layout-search rules
 ```
 
 ## Licence

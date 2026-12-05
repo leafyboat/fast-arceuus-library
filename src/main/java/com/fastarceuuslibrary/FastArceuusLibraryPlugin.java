@@ -2,6 +2,7 @@ package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
+import com.fastarceuuslibrary.core.InventoryAdvice;
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LayoutTracker;
@@ -9,6 +10,7 @@ import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
+import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.plan.Plan;
 import com.fastarceuuslibrary.core.plan.PlayerState;
 import com.google.inject.Provides;
@@ -16,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import javax.inject.Inject;
 import lombok.AccessLevel;
@@ -44,6 +47,7 @@ import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -94,6 +98,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 	@Inject
 	private RouteInfoOverlay infoOverlay;
 
+	@Inject
+	private InventoryAdviceOverlay inventoryOverlay;
+
 	@Getter(AccessLevel.PACKAGE)
 	private final LayoutTracker tracker = new LayoutTracker();
 	@Getter(AccessLevel.PACKAGE)
@@ -116,6 +123,14 @@ public class FastArceuusLibraryPlugin extends Plugin
 	private WorldPoint lastBookcaseAnimatedOn;
 	private String lastDialogKey;
 	private int lastWorld = -1;
+
+	// Inventory advice, recomputed every tick in the library
+	@Getter(AccessLevel.PACKAGE)
+	private volatile InventoryAdvice.Reading reading = InventoryAdvice.Reading.NONE;
+	/** Inventory slot of the potion to drink, or -1. */
+	@Getter(AccessLevel.PACKAGE)
+	private volatile int potionSlot = -1;
+	private int lastAdviceNode = -1;
 
 	// Session statistics
 	@Getter(AccessLevel.PACKAGE)
@@ -150,6 +165,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.add(routeOverlay);
 		overlayManager.add(minimapOverlay);
 		overlayManager.add(infoOverlay);
+		overlayManager.add(inventoryOverlay);
 		dirty = true;
 		layoutMemory.restore(configManager.getConfiguration(FastArceuusLibraryConfig.GROUP, LAYOUT_MEMORY_KEY));
 		clientThread.invoke(() ->
@@ -172,6 +188,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.remove(routeOverlay);
 		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(infoOverlay);
+		overlayManager.remove(inventoryOverlay);
 		routeService.shutdown();
 		tracker.reset();
 		lastWorld = -1;
@@ -189,6 +206,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 		bookcaseHitCounts = new int[0];
 		searchedBookcases = new int[0];
 		inLibrary = false;
+		reading = InventoryAdvice.Reading.NONE;
+		potionSlot = -1;
+		lastAdviceNode = -1;
 		deliveries = 0;
 		firstDelivery = null;
 		lastDelivery = null;
@@ -320,6 +340,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 		}
 		if (!inLibrary)
 		{
+			reading = InventoryAdvice.Reading.NONE;
+			potionSlot = -1;
+			lastAdviceNode = -1;
 			return;
 		}
 
@@ -330,6 +353,49 @@ public class FastArceuusLibraryPlugin extends Plugin
 			dirty = true;
 		}
 		flush();
+		updateInventoryAdvice(nodeOf(loc));
+	}
+
+	/** Decides whether to highlight reward books and which potion to drink (see {@link InventoryAdvice}). */
+	private void updateInventoryAdvice(int node)
+	{
+		boolean moved = lastAdviceNode >= 0 && node != lastAdviceNode;
+		lastAdviceNode = node;
+		boolean moving = moved || client.getLocalDestinationLocation() != null;
+
+		ItemContainer inv = client.getItemContainer(InventoryID.INV);
+		Item[] items = inv == null ? new Item[0] : inv.getItems();
+		int[] ids = new int[items.length];
+		int used = 0;
+		int rewards = 0;
+		for (int i = 0; i < items.length; i++)
+		{
+			ids[i] = items[i].getId();
+			used += ids[i] > 0 ? 1 : 0;
+			rewards += ids[i] == InventoryAdvice.REWARD_BOOK ? 1 : 0;
+		}
+
+		// How many books this trip still picks up, and how far it is to the next stop.
+		RouteService.Snapshot snap = routeService.getSnapshot();
+		List<Plan.Stop> stops = snap.getPlan().getStops();
+		int toCollect = 0;
+		for (Plan.Stop s : stops)
+		{
+			toCollect += s.isBookcase() ? 1 : 0;
+		}
+		int tilesLeft = 0;
+		if (!stops.isEmpty() && snap.getGraph() != null && node >= 0)
+		{
+			int d = RouteService.fieldFor(snap.getGraph(), stops.get(0)).distance(node);
+			tilesLeft = d >= NavGraph.INF ? 0 : d;
+		}
+
+		reading = config.highlightRewardBooks()
+			? InventoryAdvice.reading(rewards, InventoryAdvice.INVENTORY_SIZE - used, toCollect, moving, tilesLeft, config.readOnRunTiles())
+			: InventoryAdvice.Reading.NONE;
+		potionSlot = config.highlightPotions()
+			? InventoryAdvice.potionToDrink(ids, client.getEnergy(), client.getVarbitValue(VarbitID.STAMINA_ACTIVE) == 1, config.drinkBelow())
+			: -1;
 	}
 
 	/**
@@ -367,7 +433,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 		dirty = false;
 		Player player = client.getLocalPlayer();
 		int node = player == null ? -1 : nodeOf(player.getWorldLocation());
-		routeService.update(lastSettings, tracker.solved(), playerState(node));
+		Layout solved = tracker.solved();
+		routeService.update(lastSettings, solved, playerState(node),
+			solved == null ? tracker.candidates() : null, solved == null ? searchedBookcases : null);
 	}
 
 	/**
@@ -497,7 +565,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			return;
 		}
-		if (tracker.observe(slot, book, inventoryMask))
+		if (tracker.observe(slot, book))
 		{
 			dirty = true;
 		}

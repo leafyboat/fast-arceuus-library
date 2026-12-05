@@ -141,9 +141,9 @@ public class LayoutMemoryTest
 		{
 			empty++;
 		}
-		t.observe(empty, null, 0);
+		t.observe(empty, null);
 		assertTrue(t.isUnconfirmed());
-		t.observe(truth.slotOf(Book.SOUL_JOURNEY), Book.SOUL_JOURNEY, 0);
+		t.observe(truth.slotOf(Book.SOUL_JOURNEY), Book.SOUL_JOURNEY);
 		assertFalse(t.isUnconfirmed());
 		assertTrue(t.solved().sameRequestablePlacement(truth));
 	}
@@ -157,7 +157,7 @@ public class LayoutMemoryTest
 		t.assume(remembered, false);
 		int slot = actual.slotOf(Book.TWILL_ACCORD);
 		assertEquals(0, remembered.booksAt(slot) & Book.TWILL_ACCORD.bit());
-		t.observe(slot, Book.TWILL_ACCORD, 0);
+		t.observe(slot, Book.TWILL_ACCORD);
 		assertFalse(t.isUnconfirmed());
 		assertTrue(t.candidateCount() >= 1 && t.candidateCount() <= 5);
 		assertTrue(t.solved() == null || t.solved().sameRequestablePlacement(actual));

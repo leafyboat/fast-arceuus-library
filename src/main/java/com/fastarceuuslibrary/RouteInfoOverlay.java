@@ -2,6 +2,7 @@ package com.fastarceuuslibrary;
 
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
+import com.fastarceuuslibrary.core.InventoryAdvice;
 import com.fastarceuuslibrary.core.LayoutMemory;
 import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
@@ -96,6 +97,10 @@ class RouteInfoOverlay extends OverlayPanel
 			line("Request", "none", MUTED);
 		}
 		line("Books held", Integer.bitCount(plugin.getInventoryMask() & Book.ALL_REQUESTABLE) + " / " + Book.REQUESTABLE_COUNT, Color.WHITE);
+		if (plugin.getReading() == InventoryAdvice.Reading.NEED_SPACE)
+		{
+			note("Read reward books for space", Color.YELLOW);
+		}
 
 		if (!layoutKnown)
 		{
@@ -103,7 +108,20 @@ class RouteInfoOverlay extends OverlayPanel
 			{
 				note("Deliver it to " + shortName(reqCustomer), GOOD);
 			}
-			note("Search bookcases to locate the books", MUTED);
+			List<Plan.Stop> stops = snap.getPlan().getStops();
+			if (config.guideSearch() && !stops.isEmpty() && stops.get(0).getType() == Plan.StopType.EXPLORE)
+			{
+				int slot = stops.get(0).getSlot();
+				int[] hits = plugin.getBookcaseHitCounts();
+				int candidates = plugin.getTracker().candidateCount();
+				String chance = hits.length > slot && candidates > 0
+					? " " + Math.round(100.0 * Math.min(candidates, hits[slot]) / candidates) + "%" : "";
+				line("Next", "search (" + floor(slot) + ")" + chance, opaque(config.nextColor()));
+			}
+			else
+			{
+				note("Search bookcases to locate the books", MUTED);
+			}
 			return super.render(g);
 		}
 

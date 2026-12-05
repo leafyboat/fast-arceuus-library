@@ -18,7 +18,9 @@ public final class Plan
 		/** Hand the requested book to this customer. */
 		DELIVER,
 		/** Ask this customer for a new request. */
-		ASK
+		ASK,
+		/** Search this bookcase to learn the layout (no particular book expected). */
+		EXPLORE
 	}
 
 	@Value
@@ -33,6 +35,18 @@ public final class Plan
 		Customer customer;
 		/** Search tiles (bookcase) or standing tiles (customer), as nav graph nodes. */
 		int[] targetNodes;
+
+		/** True for stops at a bookcase ({@link #getSlot()} is valid), false for customers. */
+		public boolean isBookcase()
+		{
+			return type == StopType.SEARCH || type == StopType.EXPLORE;
+		}
+
+		/** A bookcase to search while the layout is unknown. */
+		public static Stop explore(int slot, int[] targetNodes)
+		{
+			return new Stop(StopType.EXPLORE, null, slot, null, targetNodes);
+		}
 	}
 
 	public enum Reason
@@ -71,6 +85,12 @@ public final class Plan
 	public static Plan none()
 	{
 		return new Plan(Reason.NO_LAYOUT, Collections.emptyList(), Collections.emptyList(), 0, false);
+	}
+
+	/** While the layout is unknown: search this bookcase next. */
+	public static Plan explore(Stop stop, int halfTicks)
+	{
+		return new Plan(Reason.NO_LAYOUT, Collections.singletonList(stop), Collections.emptyList(), halfTicks, false);
 	}
 
 	public int extraBooks()

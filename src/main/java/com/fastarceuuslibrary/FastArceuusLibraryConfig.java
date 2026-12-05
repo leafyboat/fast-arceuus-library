@@ -21,9 +21,16 @@ public interface FastArceuusLibraryConfig extends Config
 	String displaySection = "display";
 
 	@ConfigSection(
+		name = "Inventory",
+		description = "When to read reward books and drink energy potions",
+		position = 1
+	)
+	String inventorySection = "inventory";
+
+	@ConfigSection(
 		name = "Timing model",
 		description = "Assumptions used when optimising routes. Change these if your measurements differ.",
-		position = 1,
+		position = 2,
 		closedByDefault = true
 	)
 	String timingSection = "timing";
@@ -101,11 +108,23 @@ public interface FastArceuusLibraryConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "showSearchHints",
-		name = "Show search hints",
-		description = "Before the layout is known, highlight bookcases by how likely they are to hold a book, and mark the ones you have searched",
+		keyName = "guideSearch",
+		name = "Guide the search",
+		description = "Before the layout is known, show which bookcase to search next and the path to it: the one that narrows down the layout most for the walk",
 		section = displaySection,
 		position = 6
+	)
+	default boolean guideSearch()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showSearchHints",
+		name = "Show search hints",
+		description = "Before the layout is known, shade nearby bookcases by how likely they are to hold a book, and mark the ones you have searched",
+		section = displaySection,
+		position = 7
 	)
 	default boolean showSearchHints()
 	{
@@ -118,7 +137,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Next stop colour",
 		description = "Colour of the next stop and the path to it",
 		section = displaySection,
-		position = 7
+		position = 8
 	)
 	default Color nextColor()
 	{
@@ -131,7 +150,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Route colour",
 		description = "Colour of later stops on the current leg",
 		section = displaySection,
-		position = 8
+		position = 9
 	)
 	default Color routeColor()
 	{
@@ -144,7 +163,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Follow-up colour",
 		description = "Colour of stops planned after the current delivery",
 		section = displaySection,
-		position = 9
+		position = 10
 	)
 	default Color followUpColor()
 	{
@@ -157,7 +176,7 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Search hint colour",
 		description = "Bookcases worth searching while the layout is still unknown. The most likely ones are drawn brightest",
 		section = displaySection,
-		position = 10
+		position = 11
 	)
 	default Color hintColor()
 	{
@@ -170,11 +189,74 @@ public interface FastArceuusLibraryConfig extends Config
 		name = "Searched colour",
 		description = "Bookcases you've already searched since the books last moved",
 		section = displaySection,
-		position = 11
+		position = 12
 	)
 	default Color searchedColor()
 	{
 		return new Color(255, 90, 90, 200);
+	}
+
+	@ConfigItem(
+		keyName = "highlightRewardBooks",
+		name = "Highlight reward books",
+		description = "Highlight your Books of Arcane Knowledge when it's a good time to read them: on a long run (click where you're going, then read on the way), or when you need the inventory space",
+		section = inventorySection,
+		position = 0
+	)
+	default boolean highlightRewardBooks()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 60)
+	@ConfigItem(
+		keyName = "readOnRunTiles",
+		name = "Read on runs of (tiles)",
+		description = "Highlight reward books while you're moving and at least this many tiles of running from the next stop. Each book takes about two ticks (four tiles) to read",
+		section = inventorySection,
+		position = 1
+	)
+	default int readOnRunTiles()
+	{
+		return 8;
+	}
+
+	@ConfigItem(
+		keyName = "highlightPotions",
+		name = "Highlight energy potions",
+		description = "Highlight the stamina, super energy or energy potion to drink when your run energy is low. A stamina potion comes first if its effect has run out; otherwise the biggest restore that won't go over 100%, with the fewest doses left",
+		section = inventorySection,
+		position = 2
+	)
+	default boolean highlightPotions()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 99)
+	@ConfigItem(
+		keyName = "drinkBelow",
+		name = "Drink below (%)",
+		description = "Highlight a potion when run energy is below this. Drinking late wastes nothing, as long as you don't run out",
+		section = inventorySection,
+		position = 3
+	)
+	default int drinkBelow()
+	{
+		return 30;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "inventoryHighlightColor",
+		name = "Highlight colour",
+		description = "Colour of the box around reward books and potions",
+		section = inventorySection,
+		position = 4
+	)
+	default Color inventoryHighlightColor()
+	{
+		return new Color(0, 255, 0, 255);
 	}
 
 	@ConfigItem(

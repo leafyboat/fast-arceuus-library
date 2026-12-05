@@ -159,11 +159,33 @@ public final class NavGraph
 	{
 		int[] dist = new int[NODE_COUNT];
 		int[] next = new int[NODE_COUNT];
+		dijkstra(targets, inbound, dist, next);
+		return new DistanceField(dist, next);
+	}
+
+	/**
+	 * Forwards Dijkstra from one tile.
+	 *
+	 * @return time (half-ticks) from {@code source} to every tile, or {@link #INF} where unreachable
+	 */
+	public int[] distancesFrom(int source)
+	{
+		int[] dist = new int[NODE_COUNT];
+		dijkstra(new int[]{source}, outbound, dist, new int[NODE_COUNT]);
+		return dist;
+	}
+
+	/**
+	 * Dijkstra over steps and transports. Walking is symmetric, so only the transport list decides the
+	 * direction: {@link #inbound} searches backwards to the sources, {@link #outbound} forwards from them.
+	 */
+	private void dijkstra(int[] sources, int[][] transports, int[] dist, int[] next)
+	{
 		Arrays.fill(dist, INF);
 		Arrays.fill(next, -1);
 
 		IntHeap heap = new IntHeap(NODE_COUNT);
-		for (int t : targets)
+		for (int t : sources)
 		{
 			if (dist[t] != 0)
 			{
@@ -207,7 +229,7 @@ public final class NavGraph
 					heap.push(nd, u);
 				}
 			}
-			int[] tin = inbound[v];
+			int[] tin = transports[v];
 			if (tin != null)
 			{
 				for (int i = 0; i < tin.length; i += 2)
@@ -223,7 +245,6 @@ public final class NavGraph
 				}
 			}
 		}
-		return new DistanceField(dist, next);
 	}
 
 	/** True if {@code to} is reached from {@code from} by a transport rather than a step. */

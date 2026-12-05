@@ -49,6 +49,10 @@ class RouteMinimapOverlay extends Overlay
 		int last = config.showFullRoute() ? stops.size() - 1 : Math.min(0, stops.size() - 1);
 		for (int i = last; i >= 0; i--)
 		{
+			if (stops.get(i).getType() == Plan.StopType.EXPLORE && !config.guideSearch())
+			{
+				continue;
+			}
 			mark(g, wv, plane, stops.get(i), i == 0 ? config.nextColor() : config.routeColor());
 		}
 		return null;
@@ -59,7 +63,7 @@ class RouteMinimapOverlay extends Overlay
 		int x;
 		int y;
 		int p;
-		if (stop.getType() == Plan.StopType.SEARCH)
+		if (stop.isBookcase())
 		{
 			x = LibraryData.x(stop.getSlot());
 			y = LibraryData.y(stop.getSlot());
