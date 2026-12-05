@@ -52,6 +52,12 @@ walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agilit
 the Library Autopilot plugin, modelled the same way, comes to 113-152 books/hour
 ([details](docs/research/library-autopilot.md)).
 
+The ceiling assumes you can always run, which takes energy potions. Without them a full energy bar
+lasts about 14 books, and after that the rate drops to about 147 books/hour (153 in full graceful).
+The best route barely changes either way. The plan also assumes you keep playing; knowing exactly
+when you'll stop would gain about 1.5 books per session
+([details](docs/analysis/state-factors.md)).
+
 ### Experience per hour
 
 <picture>

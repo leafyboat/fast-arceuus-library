@@ -44,6 +44,8 @@ Tools worth knowing (`src/test/java/com/fastarceuuslibrary/tools/`):
 - `AutopilotCompare 24 8`: the Library Autopilot comparison in `docs/research/library-autopilot.md`.
 - `SearchGuideCompare 7`: layout-search rules (D-014).
 - `TimingSensitivity`: books/hour under different timing assumptions.
+- `StateFactors --out docs/analysis/state-factors.md`: which player-state factors (session length,
+  Agility, walking or out of energy, search speed) change the decisions and not just the speed (D-018).
 - `TickTimings <log>`: action timings from a debug session log (`FAL timing` lines from `TimingLog`).
 - `PlaylogCheck <log> <layout> <start> <end> <agility>`: a session against the model for the same requests.
 
