@@ -91,12 +91,14 @@ class TimingLog
 		{
 			return;
 		}
-		String text = Text.removeTags(e.getMessage());
+		String text = Text.removeTags(e.getMessage()).replace('\u00A0', ' ');
+		int bar = text.indexOf('|');
 		Player me = client.getLocalPlayer();
-		String name = me == null ? null : me.getName();
-		if (type == ChatMessageType.DIALOG && name != null && text.startsWith(name + "|"))
+		if (type == ChatMessageType.DIALOG && bar >= 0 && me != null && me.getName() != null
+			&& Text.sanitize(me.getName()).equalsIgnoreCase(text.substring(0, bar)))
 		{
-			text = "Player" + text.substring(name.length());
+			// Names come with non-breaking spaces; the dialogue speaker doesn't.
+			text = "Player" + text.substring(bar);
 		}
 		write("msg", type + "|" + text);
 	}

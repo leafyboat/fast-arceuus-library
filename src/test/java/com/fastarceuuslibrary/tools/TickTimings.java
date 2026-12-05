@@ -169,26 +169,47 @@ public class TickTimings
 	{
 		for (int i = 1; i < pos.size(); i++)
 		{
-			Pos from = pos.get(i - 1);
-			Pos to = pos.get(i);
-			if (from.plane == to.plane)
+			if (pos.get(i - 1).plane == pos.get(i).plane)
 			{
 				continue;
 			}
-			Ev click = lastClick(to.t, "Jump-down", "Climb");
+			// A two-floor railing jump lands on the floor in between first: one transport.
+			int land = i;
+			while (land + 1 < pos.size() && pos.get(land + 1).plane != pos.get(land).plane
+				&& pos.get(land + 1).t - pos.get(land).t <= 4)
+			{
+				land++;
+			}
+			Pos to = pos.get(land);
+			Ev click = lastClick(pos.get(i).t - 1, "Jump-down", "Climb");
 			if (click == null || to.t - click.t > IDLE)
 			{
+				i = land;
 				continue;
 			}
-			String kind = click.a.equals("Jump-down") ? "railing jump " + from.plane + "->" + to.plane : "stairs";
-			int start = Math.max(from.t, click.t + 1);
-			Pos next = i + 1 < pos.size() ? pos.get(i + 1) : null;
-			record(kind + ": start -> new floor", to.t - start);
-			if (next != null && next.t - to.t <= IDLE)
+			// The jump first moves the player onto the railing, slowly: start where they walked to.
+			int k = i - 1;
+			while (k > 0 && pos.get(k - 1).plane == pos.get(k).plane && dist(pos.get(k - 1), pos.get(k)) <= 1
+				&& pos.get(k).t - pos.get(k - 1).t >= 2)
 			{
-				record(kind + ": ticks lost", next.t - 1 - start);
+				k--;
 			}
-			trace("%s: arrive %d, click %d, land %d, move %d", kind, from.t, click.t, to.t, next == null ? -1 : next.t);
+			Pos from = pos.get(k);
+			String kind = click.a.equals("Jump-down") ? "railing " + from.plane + "->" + to.plane : "stairs";
+			measureAction(kind, from, click, to.t, "new floor");
+			Pos next = after(to.t);
+			Ev during = firstClickAfter(click.t);
+			if (during != null && during.t <= to.t && next != null && next.t - to.t <= IDLE)
+			{
+				// Clicked on (or before) the landing tick: the first step shows when you can move again.
+				record(kind + ": landing -> first step, clicked by landing", next.t - to.t);
+			}
+			Ev after = firstClickAfter(to.t - 1);
+			if (after != null && next != null && next.t > after.t && next.t - after.t <= IDLE)
+			{
+				record(kind + ": click after landing -> move", next.t - after.t);
+			}
+			i = land;
 		}
 	}
 
@@ -202,25 +223,14 @@ public class TickTimings
 			{
 				continue;
 			}
-			Pos here = at(m.t);
-			Ev click = lastClick(m.t, "Search");
+			Ev click = lastClick(m.t - 1, "Search");
+			Pos here = at(m.t - 1);
 			if (here == null || click == null || m.t - click.t > IDLE)
 			{
 				continue;
 			}
-			int start = Math.max(here.t, click.t + 1);
-			Pos next = after(m.t);
-			record("search: start -> result", m.t - start);
-			Ev anim = firstAnimAfter(start - 1);
-			if (anim != null && anim.t <= m.t)
-			{
-				record("search: start -> animation", anim.t - start);
-			}
-			if (next != null && next.t - m.t <= IDLE)
-			{
-				record("search: ticks lost", next.t - 1 - start);
-			}
-			trace("search: arrive %d, click %d, result %d, move %d", here.t, click.t, m.t, next == null ? -1 : next.t);
+			String kind = clicksBetween(Math.min(here.t, click.t) - 3, m.t, "Read", "Drink", "Energy") ? "search, reading on arrival" : "search";
+			measureAction(kind, here, click, m.t, "result");
 		}
 	}
 
@@ -242,7 +252,8 @@ public class TickTimings
 			for (int k = i + 1; k < msgs.size(); k++)
 			{
 				Ev e = msgs.get(k);
-				if (e.t - msgs.get(j).t > 10 || after(msgs.get(j).t) != null && after(msgs.get(j).t).t <= e.t)
+				Pos moved = after(msgs.get(j).t);
+				if (e.t - msgs.get(j).t > 10 || moved != null && moved.t <= e.t)
 				{
 					break;
 				}
@@ -254,27 +265,94 @@ public class TickTimings
 				}
 			}
 			Ev last = msgs.get(j);
-			Pos here = at(first.t);
-			Ev click = lastClick(first.t, "Talk-to");
-			Pos next = after(last.t);
+			Ev click = lastClick(first.t - 1, "Talk-to", "Help");
+			Pos here = at(first.t - 1);
 			if (here != null && click != null && first.t - click.t <= IDLE)
 			{
-				int start = Math.max(here.t, click.t + 1);
 				String kind = "talk, " + lines + " lines" + (thanks ? ", delivery" : "");
-				record(kind + ": start -> first line", first.t - start);
+				measureAction(kind, here, click, first.t, "first line");
 				if (lines > 1)
 				{
 					record(kind + ": first -> last line", last.t - first.t);
 				}
+				Pos next = after(last.t);
+				int start = Math.max(here.t, click.t + 1);
 				if (next != null && next.t - last.t <= IDLE)
 				{
 					record(kind + ": ticks lost", next.t - 1 - start);
+					record("talk, all: ticks lost", next.t - 1 - start);
+					talkTicks += next.t - 1 - start;
+					deliveries += thanks ? 1 : 0;
 				}
 				trace("%s: arrive %d, click %d, lines %d-%d, move %d", kind, here.t, click.t, first.t, last.t,
 					next == null ? -1 : next.t);
 			}
 			i = j + 1;
 		}
+		if (deliveries > 0)
+		{
+			System.out.printf(Locale.ROOT, "Talking: %d ticks lost over %d deliveries, %.1f per delivery%n",
+				talkTicks, deliveries, (double) talkTicks / deliveries);
+		}
+	}
+
+	int talkTicks;
+	int deliveries;
+
+	/**
+	 * Records an action that starts when the player reaches {@code here} (or the tick after the click,
+	 * if they clicked once there) and shows its effect at tick {@code done}; ticks lost run to the
+	 * tick before they next move.
+	 */
+	void measureAction(String kind, Pos here, Ev click, int done, String effect)
+	{
+		boolean queued = click.t < here.t;
+		int start = Math.max(here.t, click.t + 1);
+		String how = queued ? " (clicked on the way)" : " (clicked when there)";
+		record(kind + how + ": start -> " + effect, done - start);
+		Pos next = after(done);
+		if (next != null && next.t - done <= IDLE)
+		{
+			record(kind + how + ": ticks lost", next.t - 1 - start);
+		}
+		trace("%s%s: arrive %d, click %d, %s %d, move %d", kind, how, here.t, click.t, effect, done,
+			next == null ? -1 : next.t);
+	}
+
+	static int dist(Pos a, Pos b)
+	{
+		return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+	}
+
+	boolean clicksBetween(int from, int to, String... options)
+	{
+		for (Ev c : clicks)
+		{
+			if (c.t >= from && c.t <= to)
+			{
+				for (String o : options)
+				{
+					if (c.a.startsWith(o))
+					{
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	Ev firstClickAfter(int t)
+	{
+		for (Ev c : clicks)
+		{
+			if (c.t > t && (c.a.equals("Walk here") || c.a.startsWith("Search") || c.a.startsWith("Climb")
+				|| c.a.startsWith("Help") || c.a.startsWith("Talk-to") || c.a.startsWith("Jump-down")))
+			{
+				return c;
+			}
+		}
+		return null;
 	}
 
 	/** The player's tile at tick t: the last position change at or before it. */
