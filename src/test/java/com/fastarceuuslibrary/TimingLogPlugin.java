@@ -17,7 +17,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.util.Text;
 
 /**
- * Developer-only companion plugin, loaded by {@code ./gradlew run} and never shipped: a tick-stamped
+ * Developer-only companion plugin, loaded by {@code ./gradlew run -Ptiming} and never shipped: a tick-stamped
  * debug log of the player's moves, clicks and messages in the library, which {@code tools/TickTimings}
  * reads to measure how long searches, stairs, railing jumps and dialogue take.
  * <p>

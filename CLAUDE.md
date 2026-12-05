@@ -34,7 +34,8 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
 
 ```bash
 ./gradlew test                                   # unit tests (all must pass before committing)
-./gradlew run                                    # RuneLite with the plugin and the timing log, --developer-mode --debug
+./gradlew run                                    # RuneLite with the plugin, --developer-mode --debug
+./gradlew run -Ptiming                           # ...plus TimingLogPlugin, for timing measurements
 ./gradlew analyze -Pargs="--layouts 24 --agility 99 --threads 8 --out docs/analysis/agility-99.md"
 ./gradlew tool -Pmain=<Class> -Pargs="..."       # any tool in src/test/java/.../tools
 ```
@@ -49,7 +50,7 @@ Tools worth knowing (`src/test/java/com/fastarceuuslibrary/tools/`):
 - `TimingSensitivity`: books/hour under different timing assumptions.
 - `StateFactors --out docs/analysis/state-factors.md`: which player-state factors (session length,
   Agility, walking or out of energy, search speed) change the decisions and not just the speed (D-018).
-- `TickTimings <log>`: action timings from a debug session log (`FAL timing` lines from `TimingLogPlugin`).
+- `TickTimings <log>`: action timings from a debug session log (`FAL timing` lines from `TimingLogPlugin`, so play with `./gradlew run -Ptiming`).
 - `PlaylogCheck <log> <layout> <start> <end> <agility>`: a session against the model for the same requests.
 
 Solves take a couple of seconds per layout; run long tools in the background. Don't run two Gradle

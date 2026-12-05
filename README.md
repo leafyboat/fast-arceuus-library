@@ -98,7 +98,8 @@ and the docs stay in the repository.
 
 ```bash
 ./gradlew test       # unit tests
-./gradlew run        # launch RuneLite with the plugin and the developer timing log
+./gradlew run        # launch RuneLite with the plugin (developer mode)
+./gradlew run -Ptiming   # ...plus the developer timing log, for TickTimings
 ./gradlew analyze    # offline strategy comparison across layouts
 ./gradlew tool -Pmain=SearchGuideCompare -Pargs=7   # compare layout-search rules
 ./gradlew tool -Pmain=TickTimings -Pargs="runelite.log"   # action timings from a debug session log

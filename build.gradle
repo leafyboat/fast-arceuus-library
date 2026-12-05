@@ -46,6 +46,8 @@ tasks.register('run', JavaExec) {
 	mainClass = pluginMainClass
 
 	jvmArgs "-ea"
+	// ./gradlew run -Ptiming also loads the developer timing log (TimingLogPlugin).
+	systemProperty "fal.timing", project.hasProperty("timing")
 	args "--developer-mode", "--debug"
 }
 
