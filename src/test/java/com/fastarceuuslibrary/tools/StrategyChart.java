@@ -42,8 +42,11 @@ public class StrategyChart
 		final String axis;
 		final String accent;
 		final String muted;
+		/** Second categorical series (orange), after the accent (blue). */
+		final String second;
 
-		Theme(String name, String surface, String ink, String secondary, String grid, String axis, String accent, String muted)
+		Theme(String name, String surface, String ink, String secondary, String grid, String axis, String accent, String muted,
+			String second)
 		{
 			this.name = name;
 			this.surface = surface;
@@ -53,11 +56,12 @@ public class StrategyChart
 			this.axis = axis;
 			this.accent = accent;
 			this.muted = muted;
+			this.second = second;
 		}
 	}
 
-	static final Theme LIGHT = new Theme("light", "#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#257de0", "#9c9c9c");
-	static final Theme DARK = new Theme("dark", "#191919", "#efefef", "#9c9c9c", "#303030", "#474747", "#338ced", "#666666");
+	static final Theme LIGHT = new Theme("light", "#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#257de0", "#9c9c9c", "#f47230");
+	static final Theme DARK = new Theme("dark", "#191919", "#efefef", "#9c9c9c", "#303030", "#474747", "#338ced", "#666666", "#e76624");
 
 	public static void main(String[] args) throws Exception
 	{

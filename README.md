@@ -52,11 +52,29 @@ walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agilit
 the Library Autopilot plugin, modelled the same way, comes to 113-152 books/hour
 ([details](docs/research/library-autopilot.md)).
 
-**Real play.** Each action takes a human about one tick longer than tick-perfect. In a 55-delivery test
-session the player reached **96% of the ceiling** for the same route and the same requests (170
-against 177 books/hour). Requests are random, so over a session that short the rate can swing about 7%
-either way on luck alone. `tools/PlaylogCheck` compares a session against the model for the requests it
-actually got. See [docs/analysis](docs/analysis/) and [D-017](docs/decisions.md) for the method.
+### Experience per hour
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/xp-dark.svg">
+  <img alt="Experience per hour by level at 182 books per hour: Magic rises from 2,730 at level 1 to 270,270 at 99; Runecraft from 910 to 90,090." src="docs/images/xp-light.svg" width="760">
+</picture>
+
+Each delivered book gives a Book of Arcane Knowledge, which you read for 15 × your Magic level or
+5 × your Runecraft level in experience (OSRS Wiki). The plugin highlights the books to read while you
+run between bookcases, where reading costs no time. At the ceiling of 182 books/hour:
+
+| Level | Magic XP/hour | Runecraft XP/hour |
+|---|---|---|
+| 50 | 136,500 | 45,500 |
+| 60 | 163,800 | 54,600 |
+| 70 | 191,100 | 63,700 |
+| 80 | 218,400 | 72,800 |
+| 90 | 245,700 | 81,900 |
+| 99 | 270,270 | 90,090 |
+
+Without the railing jumps (Agility below 52) the ceiling is 172 books/hour, about 5% less.
+
+See [docs/analysis](docs/analysis/) and [D-017](docs/decisions.md) for the method.
 
 ## Documentation
 
@@ -71,7 +89,8 @@ compliance notes, and a logbook.
 ./gradlew analyze    # offline strategy comparison across layouts
 ./gradlew tool -Pmain=SearchGuideCompare -Pargs=7   # compare layout-search rules
 ./gradlew tool -Pmain=TickTimings -Pargs="runelite.log"   # action timings from a debug session log
-./gradlew tool -Pmain=StrategyChart                  # redraw the README chart from docs/analysis
+./gradlew tool -Pmain=StrategyChart                  # redraw the README charts from docs/analysis
+./gradlew tool -Pmain=XpChart                        #   (and the experience chart and table)
 ```
 
 ## Licence
