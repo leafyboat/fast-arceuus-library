@@ -97,3 +97,6 @@ builds at once.
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
 - You may commit and push to `main` without asking, once tests pass. Never commit secrets, logs or
   `build/`.
+- GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
+  be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
+  with a new commit and a new tag. Pull requests are required for anyone but the owner.
