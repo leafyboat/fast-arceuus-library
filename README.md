@@ -27,7 +27,7 @@ options, sends no input and makes no network requests.
 ## Performance
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/strategies-dark.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library/main/docs/images/strategies-dark.svg">
   <img alt="Books per hour by strategy, tick-perfect play, Agility 99: this plugin 182, collect every missing book when forced 172, grab books near the requested one 131, fetch only the requested book 110." src="docs/images/strategies-light.svg" width="760">
 </picture>
 
@@ -65,7 +65,7 @@ when you'll stop would gain about 1.5 books per session
 ### Experience per hour
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/xp-dark.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library/main/docs/images/xp-dark.svg">
   <img alt="Experience per hour by level at 182 books per hour: Magic rises from 2,730 at level 1 to 270,270 at 99; Runecraft from 910 to 90,090." src="docs/images/xp-light.svg" width="760">
 </picture>
 
