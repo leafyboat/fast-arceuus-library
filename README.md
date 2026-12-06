@@ -13,6 +13,13 @@ when a restocking lap pays off. The routes are optimal under the plugin's model 
 Everything is drawn as overlays from what the client already shows you. The plugin adds no menu
 options, sends no input and makes no network requests.
 
+**Kourend Library is switched off while this plugin is on.** The two draw on the same bookcases and
+customers, so RuneLite turns its built-in Kourend Library plugin off when this one starts, and turns
+this one off if you switch Kourend Library back on. You lose its sidebar list of book locations
+(turn on *Label all books* to see every book in the game world) and its Varlamore Envoy marker for
+The Depths of Despair: switch back to Kourend Library for that quest. Uninstalling this plugin leaves
+Kourend Library off until you switch it back on in the plugin list.
+
 ## How it works (short version)
 
 1. **Find the layout.** The plugin points at the bookcase whose search narrows the 1,765 possible
