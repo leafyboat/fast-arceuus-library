@@ -22,7 +22,8 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
   keep `LICENSE` as the Hub's text and the original headers on copied files. See `docs/release.md`.
 - **Keep it lean.** Every changed line, docs and tests included, lands in the next Hub update's diff,
   and the Hub sizes update PRs by it (1.0.1: 24 lines, `size-xs`; 1.0.2: 97 lines for a one-line code
-  change, `size-s`). The review bot skips plugins whose shipped code passes 200k tokens, so `src/main`
+  change, `size-s`). The label only helps reviewers triage; nothing is gated on it. The review bot
+  skips plugins whose shipped code passes 200k tokens, so `src/main`
   gets no dead code or speculative options. Make the smallest change that works and say each thing
   once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
   comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
@@ -102,8 +103,9 @@ builds at once.
   their source in `docs/research/game-mechanics.md`, and dated progress in `docs/logbook.md`.
   Update the README and docs in the same commit as the change they describe.
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
-- Every change goes through a pull request: commit on a branch, push it and open a PR into `main`
-  once tests pass. The owner reviews and merges. Never push to `main` directly, even though the
+- Changes that touch only docs (README, CLAUDE.md, `docs/`) can be pushed straight to `main`. Every
+  other change goes through a pull request: commit on a branch, push it and open a PR into `main`
+  once tests pass. The owner reviews and merges. Never push code to `main` directly, even though the
   owner's credentials can bypass the pull-request rule. Never commit secrets, logs or `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward

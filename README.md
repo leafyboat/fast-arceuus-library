@@ -61,7 +61,13 @@ same times, averaged over 24 layouts sampled from all 1,765:
 | Fetch only the requested book | 110 | 101 |
 
 Searching and talking cost every strategy the same 6 ticks per book, so the differences are all
-walking. The optimal rate depends on the layout: 171 to 193 books/hour at Agility 99.
+walking. The optimal rate depends on the layout: across all 1,765 layouts it runs from 171 to 202
+books/hour at Agility 99, and 8 in 10 layouts fall between 177 and 192.
+
+Hopping worlds for a better layout pays only below about 180 books/hour, the slowest third of
+layouts. Finding the new layout costs about 47 s of searching, and the gain lasts only until your old
+layout would have reshuffled. From the slowest layouts, hopping right after a reshuffle gains up to
+about 16 books over the next 90 minutes.
 
 The ceiling assumes you can always run, which takes energy potions. Without them a full energy bar
 lasts about 14 books, and after that the rate drops to about 147 books/hour (153 in full graceful).
