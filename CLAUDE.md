@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-Notes for Claude working on this repo. The docs in `docs/` are the source of truth; this file is the
-short version plus the rules that aren't written down anywhere else.
+Notes for Claude working on this repo. The docs in `docs/`, a clone of the separate docs repository
+(see Docs and git), are the source of truth; this file is the short version plus the rules that aren't
+written down anywhere else.
 
 ## What this is
 
@@ -20,11 +21,12 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
 - **Plugin Hub.** Only `src/main` ships (`build=standard`), so code used only by tools and tests
   belongs in `src/test`. No `Thread.interrupt`, file I/O, reflection or own Gson/OkHttp in `src/main`;
   keep `LICENSE` as the Hub's text and the original headers on copied files. See `docs/release.md`.
-- **Keep it lean.** Every changed line, docs and tests included, lands in the next Hub update's diff,
-  and the Hub sizes update PRs by it (1.0.1: 24 lines, `size-xs`; 1.0.2: 97 lines for a one-line code
-  change, `size-s`). The label only helps reviewers triage; nothing is gated on it. The review bot
-  skips plugins whose shipped code passes 200k tokens, so `src/main`
-  gets no dead code or speculative options. Make the smallest change that works and say each thing
+- **Keep it lean.** Every changed line in this repository, tests and the README included, lands in the
+  next Hub update's diff, and the Hub labels update PRs by its size so reviewers can triage (1.0.1: 24
+  lines, `size-xs`; 1.0.2: 97 lines for a one-line code change, `size-s`). That's why the docs live in
+  their own repository (D-021): write them as fully as they need. The review bot skips plugins whose
+  shipped code passes 200k tokens, so `src/main` gets no dead code or speculative options. Make the
+  smallest code change that works and say each thing
   once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
   comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
   Check `git diff --stat <last tag>` before opening a PR.
@@ -101,9 +103,15 @@ builds at once.
 
 - Record design choices as numbered decisions in `docs/decisions.md` (D-001 onwards, in sequence), game facts with
   their source in `docs/research/game-mechanics.md`, and dated progress in `docs/logbook.md`.
-  Update the README and docs in the same commit as the change they describe.
+  Update the README in the same commit as the change it describes, and push the matching docs commit
+  with it.
+- `docs/` is its own repository,
+  [leafyboat/fast-arceuus-library-docs](https://github.com/leafyboat/fast-arceuus-library-docs), which
+  this repository ignores (D-021). If it's missing, run
+  `git clone https://github.com/leafyboat/fast-arceuus-library-docs.git docs`, and pull it before
+  starting work. Commit and push docs changes straight to its `main` (`git -C docs ...`).
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
-- Changes that touch only docs (README, CLAUDE.md, `docs/`) can be pushed straight to `main`. Every
+- Changes that touch only the README or CLAUDE.md can be pushed straight to `main`. Every
   other change goes through a pull request: commit on a branch, push it and open a PR into `main`
   once tests pass. The owner reviews and merges. Never push code to `main` directly, even though the
   owner's credentials can bypass the pull-request rule. Never commit secrets, logs or `build/`.

@@ -8,7 +8,7 @@ one. This plugin builds on the same layout data and plans the whole trip: it tre
 Markov decision process and solves it for the current layout. From your actual state (books held, the
 active request, where you are, who you last helped) it shows which books to grab, in what order, and
 when a restocking lap pays off. The routes are optimal under the plugin's model of the library (see
-[the model](docs/design/optimization-model.md) and its known limits in [decisions](docs/decisions.md)).
+[the model](https://github.com/leafyboat/fast-arceuus-library-docs/blob/main/design/optimization-model.md) and its known limits in [decisions](https://github.com/leafyboat/fast-arceuus-library-docs/blob/main/decisions.md)).
 
 Everything is drawn as overlays from what the client already shows you. The plugin adds no menu
 options, sends no input and makes no network requests.
@@ -34,8 +34,8 @@ Kourend Library off until you switch it back on in the plugin list.
 ## Performance
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library/main/docs/images/strategies-dark.svg">
-  <img alt="Books per hour by strategy, tick-perfect play, Agility 99: this plugin 182, collect every missing book when forced 172, grab books near the requested one 131, fetch only the requested book 110." src="docs/images/strategies-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library-docs/main/images/strategies-dark.svg">
+  <img alt="Books per hour by strategy, tick-perfect play, Agility 99: this plugin 182, collect every missing book when forced 172, grab books near the requested one 131, fetch only the requested book 110." src="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library-docs/main/images/strategies-light.svg" width="760">
 </picture>
 
 The books/hour the plugin shows is a **ceiling**: the long-run rate of the optimal route for your
@@ -73,13 +73,13 @@ The ceiling assumes you can always run, which takes energy potions. Without them
 lasts about 14 books, and after that the rate drops to about 147 books/hour (153 in full graceful).
 The best route barely changes either way. The plan also assumes you keep playing; knowing exactly
 when you'll stop would gain about 1.5 books per session
-([details](docs/analysis/state-factors.md)).
+([details](https://github.com/leafyboat/fast-arceuus-library-docs/blob/main/analysis/state-factors.md)).
 
 ### Experience per hour
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library/main/docs/images/xp-dark.svg">
-  <img alt="Experience per hour by level at 182 books per hour: Magic rises from 2,730 at level 1 to 270,270 at 99; Runecraft from 910 to 90,090." src="docs/images/xp-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library-docs/main/images/xp-dark.svg">
+  <img alt="Experience per hour by level at 182 books per hour: Magic rises from 2,730 at level 1 to 270,270 at 99; Runecraft from 910 to 90,090." src="https://raw.githubusercontent.com/leafyboat/fast-arceuus-library-docs/main/images/xp-light.svg" width="760">
 </picture>
 
 Each delivered book gives a Book of Arcane Knowledge, which you read for 15 × your Magic level or
@@ -97,19 +97,21 @@ run between bookcases, where reading costs no time. At the ceiling of 182 books/
 
 Without the railing jumps (Agility below 52) the ceiling is 172 books/hour, about 5% less.
 
-See [docs/analysis](docs/analysis/) and [D-017](docs/decisions.md) for the method.
+See [the analysis reports](https://github.com/leafyboat/fast-arceuus-library-docs/tree/main/analysis) and [D-017](https://github.com/leafyboat/fast-arceuus-library-docs/blob/main/decisions.md) for the method.
 
 ## Documentation
 
-See [docs/](docs/README.md): game-mechanics research, the optimisation model, design decisions,
-compliance notes, and a logbook.
+See the [docs repository](https://github.com/leafyboat/fast-arceuus-library-docs): game-mechanics
+research, the optimisation model, design decisions, compliance notes, and a logbook.
 
 ## Development
 
-Only `src/main` is built into the plugin. The tests, the research tools in `src/test/java/.../tools`
-and the docs stay in the repository.
+Only `src/main` is built into the plugin. The tests and the research tools in
+`src/test/java/.../tools` stay in this repository. The tools read and write the docs, so clone the docs
+repository into `docs/` first (this repository ignores it).
 
 ```bash
+git clone https://github.com/leafyboat/fast-arceuus-library-docs.git docs
 ./gradlew test       # unit tests
 ./gradlew run        # launch RuneLite with the plugin (developer mode)
 ./gradlew run -Ptiming   # ...plus the developer timing log, for TickTimings

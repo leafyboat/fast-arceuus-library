@@ -12,3 +12,5 @@ nbproject/
 .DS_Store
 *.iml
 out/
+# Docs live in their own repository, cloned here (see CLAUDE.md)
+/docs/
