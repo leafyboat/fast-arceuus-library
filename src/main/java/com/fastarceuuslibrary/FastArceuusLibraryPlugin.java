@@ -62,7 +62,10 @@ import net.runelite.client.ui.overlay.OverlayManager;
 @PluginDescriptor(
 	name = "Fast Arceuus Library",
 	description = "Optimal book-collection routes for the Arceuus Library: which books to grab, in what order, and when to restock",
-	tags = {"arceuus", "kourend", "library", "magic", "runecraft", "route", "books"}
+	tags = {"arceuus", "kourend", "library", "magic", "runecraft", "route", "books"},
+	// Both draw on the same bookcases and customers. RuneLite turns Kourend Library off while this
+	// plugin is on, and turns this one off if Kourend Library is switched back on (D-020).
+	conflicts = {"Kourend Library"}
 )
 public class FastArceuusLibraryPlugin extends Plugin
 {
