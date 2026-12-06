@@ -20,6 +20,13 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
 - **Plugin Hub.** Only `src/main` ships (`build=standard`), so code used only by tools and tests
   belongs in `src/test`. No `Thread.interrupt`, file I/O, reflection or own Gson/OkHttp in `src/main`;
   keep `LICENSE` as the Hub's text and the original headers on copied files. See `docs/release.md`.
+- **Keep it lean.** Every changed line, docs and tests included, lands in the next Hub update's diff,
+  and the Hub sizes update PRs by it (1.0.1: 24 lines, `size-xs`; 1.0.2: 97 lines for a one-line code
+  change, `size-s`). The review bot skips plugins whose shipped code passes 200k tokens, so `src/main`
+  gets no dead code or speculative options. Make the smallest change that works and say each thing
+  once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
+  comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
+  Check `git diff --stat <last tag>` before opening a PR.
 - **Never operate the game yourself.** No computer-use or screen tools on RuneScape. For in-game checks,
   start `./gradlew run` in the background with its output going to the session scratchpad, tell the
   user what to do in game, and wait for them to say they're done (or for the client to exit).
