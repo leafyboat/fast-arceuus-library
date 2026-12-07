@@ -50,76 +50,72 @@ public final class Planner
 		int s = st.getInventory() & FULL;
 		if (st.hasRequest())
 		{
-			int c = st.getRequestCustomer();
-			int r = st.getRequestBook();
-			if ((s & (1 << r)) != 0)
-			{
-				return planDeliverHeld(st, c, r, s);
-			}
-			return planFetch(st, c, r, s);
+			return planFetch(st, st.getRequestCustomer(), st.getRequestBook(), s);
 		}
 		return planNextCustomer(st, s);
 	}
 
-	private Plan planDeliverHeld(PlayerState st, int c, int r, int s)
-	{
-		int leg = playerToCustomer(st.getPlayerNode(), c);
-		if (leg >= INF)
-		{
-			leg = 0;
-		}
-		List<Plan.Stop> stops = Collections.singletonList(deliverStop(c, r));
-		return new Plan(Plan.Reason.DELIVER_HELD, stops, followUp(c, s & ~(1 << r)), leg, solution != null);
-	}
-
+	/** Collect the requested book if it's missing, plus any others worth carrying, then deliver. */
 	private Plan planFetch(PlayerState st, int c, int r, int s)
 	{
 		int missing = FULL & ~s;
-		int rb = 1 << r;
+		int rb = missing & (1 << r);
+		int direct = playerToCustomer(st.getPlayerNode(), c);
+		if (direct >= INF)
+		{
+			direct = 0;
+		}
 		int[] start = startCosts(st.getPlayerNode(), missing);
 		if (start == null)
 		{
 			start = maskedCopy(costs.fromCustomer(c), missing);
 		}
-		HeldKarp hk = new HeldKarp(start, costs.bookToBookMatrix(), costs.getSearchCost(), missing);
+		HeldKarp hk = missing == 0 ? null : new HeldKarp(start, costs.bookToBookMatrix(), costs.getSearchCost(), missing);
 		int[] toC = costs.toCustomer(c);
 
 		int bestP;
 		if (solution == null)
 		{
-			bestP = missing;
+			bestP = rb == 0 ? 0 : missing;
 		}
 		else
 		{
 			double best = Double.MAX_VALUE;
 			bestP = rb;
 			int comp = missing & ~rb;
-			int q = comp;
+			// Sets in increasing order, so a tie goes to delivering now if the book is held, and is
+			// broken the same way before and after each pickup.
+			int q = 0;
 			while (true)
 			{
 				int p = q | rb;
-				double v = hk.costThen(p, toC) + solution.restockValue(c, (s | p) & ~rb);
+				double v = (p == 0 ? direct : hk.costThen(p, toC)) + solution.restockValue(c, (s | p) & ~(1 << r));
 				if (v < best)
 				{
 					best = v;
 					bestP = p;
 				}
-				if (q == 0)
+				if (q == comp)
 				{
 					break;
 				}
-				q = (q - 1) & comp;
+				q = (q - comp) & comp;
 			}
 		}
 
 		List<Plan.Stop> stops = new ArrayList<>();
-		for (int b : hk.orderThen(bestP, toC))
+		int leg = direct;
+		if (bestP != 0)
 		{
-			stops.add(searchStop(b));
+			for (int b : hk.orderThen(bestP, toC))
+			{
+				stops.add(searchStop(b));
+			}
+			leg = hk.costThen(bestP, toC);
 		}
 		stops.add(deliverStop(c, r));
-		int leg = hk.costThen(bestP, toC);
-		return new Plan(Plan.Reason.FETCH, stops, followUp(c, (s | bestP) & ~rb), leg, solution != null);
+		Plan.Reason reason = bestP == 0 ? Plan.Reason.DELIVER_HELD : Plan.Reason.FETCH;
+		return new Plan(reason, stops, followUp(c, (s | bestP) & ~(1 << r)), leg, solution != null);
 	}
 
 	private Plan planNextCustomer(PlayerState st, int s)

@@ -93,6 +93,31 @@ public class PlannerTest
 	}
 
 	@Test
+	public void searchesKeepTheRestOfTheTrip()
+	{
+		// After each search the re-plan must keep the rest of the trip, including once the requested book is held.
+		Planner planner = new Planner(graph, layout, costs, solution);
+		Random rng = new Random(7);
+		int heldMidTrip = 0;
+		for (int i = 0; i < 300; i++)
+		{
+			int c = rng.nextInt(3);
+			int r = rng.nextInt(N);
+			int s = rng.nextInt(1 << N) & ~(1 << r);
+			List<Plan.Stop> rest = planner.plan(new PlayerState(-1, s, c, r, -1, 0)).getStops();
+			while (rest.get(0).getType() == Plan.StopType.SEARCH)
+			{
+				s |= rest.get(0).getBook().bit();
+				heldMidTrip += (s & (1 << r)) != 0 && rest.size() > 2 ? 1 : 0;
+				Plan next = planner.plan(new PlayerState(rest.get(0).getTargetNodes()[0], s, c, r, -1, 0));
+				assertEquals(rest.subList(1, rest.size()), next.getStops());
+				rest = next.getStops();
+			}
+		}
+		assertTrue(heldMidTrip > 0);
+	}
+
+	@Test
 	public void nextCustomerSkipsLastHelped()
 	{
 		Planner planner = new Planner(graph, layout, costs, solution);
