@@ -3,6 +3,7 @@ package com.fastarceuuslibrary.core.plan;
 import com.fastarceuuslibrary.core.Book;
 import com.fastarceuuslibrary.core.Customer;
 import com.fastarceuuslibrary.core.Layout;
+import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.solver.HeldKarp;
@@ -55,12 +56,15 @@ public final class Planner
 		return planNextCustomer(st, s);
 	}
 
-	/** Collect the requested book if it's missing, plus any others worth carrying, then deliver. */
+	/**
+	 * Collect the requested book if it's missing, plus any others worth carrying, then deliver. The
+	 * follow-up is the plan for after the hand-in, made from the tile the walk to the customer ends on.
+	 */
 	private Plan planFetch(PlayerState st, int c, int r, int s)
 	{
 		int missing = FULL & ~s;
 		int rb = missing & (1 << r);
-		int direct = playerToCustomer(st.getPlayerNode(), c);
+		int direct = st.isHandInNow() ? 0 : playerToCustomer(st.getPlayerNode(), c);
 		if (direct >= INF)
 		{
 			direct = 0;
@@ -74,7 +78,12 @@ public final class Planner
 		int[] toC = costs.toCustomer(c);
 
 		int bestP;
-		if (solution == null)
+		if (st.isHandInNow())
+		{
+			// The game hands the book over in this conversation.
+			bestP = 0;
+		}
+		else if (solution == null)
 		{
 			bestP = rb == 0 ? 0 : missing;
 		}
@@ -114,8 +123,12 @@ public final class Planner
 			leg = hk.costThen(bestP, toC);
 		}
 		stops.add(deliverStop(c, r));
+		int s0 = (s | bestP) & ~(1 << r);
+		int[] nodes = st.getCustomerNodes();
+		int handIn = st.isHandInNow() ? st.getPlayerNode() : walkEnd(graph, st.getPlayerNode(), stops, nodes);
+		List<Plan.Stop> next = planNextCustomer(new PlayerState(handIn, s0, -1, -1, c, 0, nodes, false), s0).getStops();
 		Plan.Reason reason = bestP == 0 ? Plan.Reason.DELIVER_HELD : Plan.Reason.FETCH;
-		return new Plan(reason, stops, followUp(c, (s | bestP) & ~(1 << r)), leg, solution != null);
+		return new Plan(reason, stops, next, leg, solution != null);
 	}
 
 	private Plan planNextCustomer(PlayerState st, int s)
@@ -200,39 +213,37 @@ public final class Planner
 		return new Plan(Plan.Reason.NEXT_CUSTOMER, stops, Collections.emptyList(), leg, true);
 	}
 
-	/** Predicted restock decision after delivering to {@code c} while holding {@code s0}. */
-	private List<Plan.Stop> followUp(int c, int s0)
+	/**
+	 * The walk through {@code stops} from {@code start}, one path per stop, each starting where the
+	 * last one ended, as the game walks it. A customer seen in {@code customerNodes} is walked to
+	 * where they stand, others to their spawn point. With no start, the first path is empty.
+	 */
+	public static List<int[]> walk(LibraryGraph g, int start, List<Plan.Stop> stops, int[] customerNodes)
 	{
-		List<Plan.Stop> out = new ArrayList<>();
-		int e;
-		int p;
-		if (solution != null)
+		List<int[]> paths = new ArrayList<>();
+		int cur = start;
+		for (Plan.Stop stop : stops)
 		{
-			e = solution.restockCustomer(c, s0);
-			p = solution.restockBooks(c, s0);
+			int seen = stop.isBookcase() || customerNodes == null ? -1 : customerNodes[stop.getCustomer().ordinal()];
+			int[] tiles = seen >= 0 ? g.tilesAround(seen) : stop.getTargetNodes();
+			DistanceField field = seen >= 0 ? g.fieldAround(seen)
+				: stop.isBookcase() ? g.fieldToSlot(stop.getSlot()) : g.fieldToCustomer(stop.getCustomer().ordinal());
+			int[] path = cur < 0 ? new int[0] : g.getNav().asWalked(field.trace(cur), tiles);
+			paths.add(path);
+			cur = path.length > 0 ? path[path.length - 1] : tiles.length > 0 ? tiles[0] : -1;
 		}
-		else
+		return paths;
+	}
+
+	/** Tile the walk through {@code stops} from {@code start} ends on, or -1 if the start is unknown. */
+	private static int walkEnd(LibraryGraph g, int start, List<Plan.Stop> stops, int[] customerNodes)
+	{
+		if (start < 0)
 		{
-			e = -1;
-			p = 0;
-			for (int k = 0; k < Customer.COUNT; k++)
-			{
-				if (k != c && (e < 0 || costs.customerToCustomer(c, k) < costs.customerToCustomer(c, e)))
-				{
-					e = k;
-				}
-			}
+			return -1;
 		}
-		if (p != 0)
-		{
-			HeldKarp hk = new HeldKarp(costs.fromCustomer(c), costs.bookToBookMatrix(), costs.getSearchCost(), p);
-			for (int b : hk.orderThen(p, costs.toCustomer(e)))
-			{
-				out.add(searchStop(b));
-			}
-		}
-		out.add(askStop(e));
-		return out;
+		int[] last = walk(g, start, stops, customerNodes).get(stops.size() - 1);
+		return last.length > 0 ? last[last.length - 1] : -1;
 	}
 
 	/** Travel time from the player's tile to each book in {@code mask}; null if the position is unusable. */

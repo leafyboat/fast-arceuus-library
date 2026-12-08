@@ -3,10 +3,8 @@ package com.fastarceuuslibrary;
 import com.fastarceuuslibrary.core.Layout;
 import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.SearchGuide;
-import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.LibraryGraph;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
-import com.fastarceuuslibrary.core.nav.NavGraph;
 import com.fastarceuuslibrary.core.plan.Plan;
 import com.fastarceuuslibrary.core.plan.Planner;
 import com.fastarceuuslibrary.core.plan.PlayerState;
@@ -46,7 +44,7 @@ class RouteService
 	static class Snapshot
 	{
 		static final Snapshot EMPTY = new Snapshot(Status.NO_LAYOUT, null, null, null, Plan.none(),
-			Collections.emptyList(), Collections.emptyList(), null, new int[0]);
+			Collections.emptyList(), Collections.emptyList(), null, new int[0], null);
 
 		Status status;
 		Layout layout;
@@ -61,6 +59,8 @@ class RouteService
 		PlayerState state;
 		/** Path from the player's tile (as of {@link #state}) to the first stop, so it can be drawn without waiting a tick. */
 		int[] firstLeg;
+		/** Where each customer was seen when the paths were drawn (see {@link Planner#walk}). */
+		int[] customerNodes;
 	}
 
 	private final ExecutorService solverExecutor = Executors.newSingleThreadExecutor(r -> daemon(r, "fal-solver"));
@@ -74,6 +74,9 @@ class RouteService
 	private BitSet candidates;
 	private int[] searched;
 	private boolean planQueued;
+	/** Where each customer stands now, for drawing; plans use the positions in {@link #state}. */
+	private int[] customerNodes;
+	private boolean redrawQueued;
 
 	// Derived (guarded by this)
 	private LibraryGraph graph;
@@ -179,6 +182,32 @@ class RouteService
 		});
 	}
 
+	/** Called from the client thread when a customer moves: redraws the paths, keeping the plan. */
+	synchronized void setCustomerNodes(int[] nodes)
+	{
+		customerNodes = nodes;
+		if (!redrawQueued)
+		{
+			redrawQueued = true;
+			planExecutor.submit(this::redraw);
+		}
+	}
+
+	private void redraw()
+	{
+		int[] nodes;
+		synchronized (this)
+		{
+			redrawQueued = false;
+			nodes = customerNodes;
+		}
+		Snapshot s = snapshot;
+		if (s.getGraph() != null && s.getState() != null)
+		{
+			snapshot = drawn(s.getStatus(), s.getLayout(), s.getGraph(), s.getSolution(), s.getPlan(), s.getState(), nodes);
+		}
+	}
+
 	private synchronized void schedulePlan()
 	{
 		if (planQueued)
@@ -198,9 +227,11 @@ class RouteService
 		Status stat;
 		BitSet cand;
 		int[] done;
+		int[] nodes;
 		synchronized (this)
 		{
 			planQueued = false;
+			nodes = customerNodes;
 			s = settings;
 			l = layout;
 			st = state;
@@ -215,7 +246,6 @@ class RouteService
 			{
 				LibraryGraph g = s == null ? null : graphFor(s);
 				Plan plan = Plan.none();
-				int[] firstLeg = new int[0];
 				if (g != null && l == null && st != null && st.getPlayerNode() >= 0 && cand != null && done != null)
 				{
 					// Layout unknown: point at the bookcase whose search tells us the most per tick.
@@ -225,37 +255,16 @@ class RouteService
 					{
 						Plan.Stop stop = Plan.Stop.explore(pick.getSlot(), g.slotTiles(pick.getSlot()));
 						plan = Plan.explore(stop, pick.getTravel() + search);
-						firstLeg = walkedPath(g, fieldFor(g, stop), st.getPlayerNode(), stop);
 					}
 				}
-				snapshot = new Snapshot(stat, l, g, null, plan, Collections.emptyList(), Collections.emptyList(), st, firstLeg);
+				snapshot = g == null || st == null
+					? new Snapshot(stat, l, g, null, plan, Collections.emptyList(), Collections.emptyList(), st, new int[0], nodes)
+					: drawn(stat, l, g, null, plan, st, nodes);
 				return;
 			}
 			LibraryGraph g = graphFor(s);
 			RouteCosts rc = costsFor(l, s);
-			Plan plan = new Planner(g, l, rc, sol).plan(st);
-			List<int[]> leg = new ArrayList<>();
-			for (int i = 0; i + 1 < plan.getStops().size(); i++)
-			{
-				leg.add(path(g, plan.getStops().get(i), plan.getStops().get(i + 1)));
-			}
-			List<int[]> follow = new ArrayList<>();
-			Plan.Stop prev = plan.getStops().isEmpty() ? null : plan.getStops().get(plan.getStops().size() - 1);
-			for (Plan.Stop next : plan.getFollowUp())
-			{
-				if (prev != null)
-				{
-					follow.add(path(g, prev, next));
-				}
-				prev = next;
-			}
-			int[] firstLeg = new int[0];
-			if (!plan.getStops().isEmpty() && st.getPlayerNode() >= 0)
-			{
-				Plan.Stop first = plan.getStops().get(0);
-				firstLeg = walkedPath(g, fieldFor(g, first), st.getPlayerNode(), first);
-			}
-			snapshot = new Snapshot(stat, l, g, sol, plan, leg, follow, st, firstLeg);
+			snapshot = drawn(stat, l, g, sol, new Planner(g, l, rc, sol).plan(st), st, nodes);
 		}
 		catch (RuntimeException e)
 		{
@@ -263,53 +272,16 @@ class RouteService
 		}
 	}
 
-	/** Shortest node path from the stop {@code from} (its best tile) to {@code to}. */
-	private static int[] path(LibraryGraph g, Plan.Stop from, Plan.Stop to)
+	/** The plan with its paths: one walk from the player through the stops and on through the follow-up. */
+	private static Snapshot drawn(Status stat, Layout l, LibraryGraph g, Solution sol, Plan plan, PlayerState st, int[] nodes)
 	{
-		DistanceField field = fieldFor(g, to);
-		int start = field.closest(from.getTargetNodes());
-		return walkedPath(g, field, start, to);
-	}
-
-	/** Route from {@code start} to {@code stop}, drawn the way the game walks it. */
-	static int[] walkedPath(LibraryGraph g, DistanceField field, int start, Plan.Stop stop)
-	{
-		return g.getNav().asWalked(trace(field, start), stop.getTargetNodes());
-	}
-
-	static DistanceField fieldFor(LibraryGraph g, Plan.Stop stop)
-	{
-		if (stop.isBookcase())
-		{
-			return g.fieldToSlot(stop.getSlot());
-		}
-		return g.fieldToCustomer(stop.getCustomer().ordinal());
-	}
-
-	/** Follow next-pointers from {@code start} until a target is reached. */
-	static int[] trace(DistanceField field, int start)
-	{
-		if (start < 0 || field.distance(start) >= NavGraph.INF)
-		{
-			return new int[0];
-		}
-		int[] buf = new int[64];
-		int n = 0;
-		int cur = start;
-		while (cur >= 0 && n < 4096)
-		{
-			if (n == buf.length)
-			{
-				int[] bigger = new int[buf.length * 2];
-				System.arraycopy(buf, 0, bigger, 0, n);
-				buf = bigger;
-			}
-			buf[n++] = cur;
-			cur = field.next(cur);
-		}
-		int[] out = new int[n];
-		System.arraycopy(buf, 0, out, 0, n);
-		return out;
+		List<Plan.Stop> stops = new ArrayList<>(plan.getStops());
+		int n = stops.size();
+		stops.addAll(plan.getFollowUp());
+		List<int[]> paths = Planner.walk(g, st.getPlayerNode(), stops, nodes);
+		List<int[]> legs = n < 2 ? Collections.emptyList() : paths.subList(1, n);
+		List<int[]> follow = n == 0 ? Collections.emptyList() : paths.subList(n, paths.size());
+		return new Snapshot(stat, l, g, sol, plan, legs, follow, st, n == 0 ? new int[0] : paths.get(0), nodes);
 	}
 
 	private synchronized LibraryGraph graphFor(MovementSettings s)

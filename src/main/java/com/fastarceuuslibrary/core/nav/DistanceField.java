@@ -1,5 +1,7 @@
 package com.fastarceuuslibrary.core.nav;
 
+import java.util.Arrays;
+
 /** Result of a backwards search: time from every tile to a target set, and the next tile to take. */
 public final class DistanceField
 {
@@ -33,6 +35,28 @@ public final class DistanceField
 			best = Math.min(best, dist[n]);
 		}
 		return NavGraph.wholeTicks(best);
+	}
+
+	/** Tiles from {@code start} to the target, following next-pointers; empty if unreachable. */
+	public int[] trace(int start)
+	{
+		if (start < 0 || distance(start) >= NavGraph.INF)
+		{
+			return new int[0];
+		}
+		int[] buf = new int[64];
+		int n = 0;
+		int cur = start;
+		while (cur >= 0 && n < 4096)
+		{
+			if (n == buf.length)
+			{
+				buf = Arrays.copyOf(buf, n * 2);
+			}
+			buf[n++] = cur;
+			cur = next[cur];
+		}
+		return Arrays.copyOf(buf, n);
 	}
 
 	/** The tile in {@code nodes} closest to the target. */
