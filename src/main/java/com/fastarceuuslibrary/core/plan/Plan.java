@@ -53,9 +53,9 @@ public final class Plan
 	{
 		/** The layout isn't known yet. */
 		NO_LAYOUT,
-		/** Requested book is held: deliver it. */
+		/** Requested book is held and no other is worth collecting first: deliver it. */
 		DELIVER_HELD,
-		/** Requested book is missing: fetch it (plus extras) and deliver. */
+		/** Collect books (the requested one if missing, plus extras) and deliver. */
 		FETCH,
 		/** No request: go and ask the next customer, possibly restocking first. */
 		NEXT_CUSTOMER,
