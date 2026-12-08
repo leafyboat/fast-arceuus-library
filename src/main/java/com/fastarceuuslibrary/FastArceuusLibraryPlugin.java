@@ -10,15 +10,17 @@ import com.fastarceuuslibrary.core.LibraryData;
 import com.fastarceuuslibrary.core.RequestTracker;
 import com.fastarceuuslibrary.core.Timing;
 import com.fastarceuuslibrary.core.nav.CollisionGrid;
-import com.fastarceuuslibrary.core.nav.DistanceField;
 import com.fastarceuuslibrary.core.nav.MovementSettings;
 import com.fastarceuuslibrary.core.plan.Plan;
+import com.fastarceuuslibrary.core.plan.Planner;
 import com.fastarceuuslibrary.core.plan.PlayerState;
 import com.google.inject.Provides;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import javax.inject.Inject;
 import lombok.AccessLevel;
@@ -115,6 +117,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 
 	@Getter(AccessLevel.PACKAGE)
 	private final Set<NPC> customerNpcs = new HashSet<>();
+	/** Node each customer stands on, by index, -1 if not in view. */
+	private int[] customerNodes = noCustomers();
 
 	// Player state
 	@Getter(AccessLevel.PACKAGE)
@@ -125,6 +129,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 	private WorldPoint lastBookcaseClick;
 	private WorldPoint lastBookcaseAnimatedOn;
 	private String lastDialogKey;
+	/** The active request came while its book was held, so the game hands it over in that conversation. */
+	private boolean requestHeldWhenAsked;
 	private int lastWorld = -1;
 
 	// Inventory advice, recomputed every tick in the library
@@ -355,8 +361,25 @@ public class FastArceuusLibraryPlugin extends Plugin
 			lastSettings = settings;
 			dirty = true;
 		}
+		int[] nodes = noCustomers();
+		for (NPC npc : customerNpcs)
+		{
+			nodes[Customer.byNpcId(npc.getId()).ordinal()] = nodeOf(npc.getWorldLocation());
+		}
+		if (!Arrays.equals(nodes, customerNodes))
+		{
+			customerNodes = nodes;
+			routeService.setCustomerNodes(nodes);
+		}
 		flush();
 		updateInventoryAdvice();
+	}
+
+	private static int[] noCustomers()
+	{
+		int[] nodes = new int[Customer.COUNT];
+		Arrays.fill(nodes, -1);
+		return nodes;
 	}
 
 	/** Decides whether to highlight reward books and which potion to drink (see {@link InventoryAdvice}). */
@@ -503,6 +526,11 @@ public class FastArceuusLibraryPlugin extends Plugin
 
 		String before = requests.serialize();
 		RequestTracker.Line line = requests.onDialogue(customer, text);
+		if (line == RequestTracker.Line.REQUEST)
+		{
+			Book book = requests.getRequestBook();
+			requestHeldWhenAsked = book != null && (inventoryMask & book.bit()) != 0;
+		}
 		log.debug("{} says ({}): {}", customer, line, RequestTracker.plainText(text));
 		if (line == RequestTracker.Line.DELIVERED)
 		{
@@ -519,6 +547,7 @@ public class FastArceuusLibraryPlugin extends Plugin
 	{
 		String saved = configManager.getRSProfileConfiguration(FastArceuusLibraryConfig.GROUP, REQUEST_STATE_KEY);
 		requests.restore(saved);
+		requestHeldWhenAsked = false;
 		savedRequestState = requests.serialize();
 		log.debug("Restored request state {}", savedRequestState);
 		dirty = true;
@@ -659,7 +688,9 @@ public class FastArceuusLibraryPlugin extends Plugin
 			has ? customer.ordinal() : -1,
 			has ? book.ordinal() : -1,
 			last == null ? -1 : last.ordinal(),
-			requests.isKnown() ? 0 : requests.candidates());
+			requests.isKnown() ? 0 : requests.candidates(),
+			customerNodes,
+			has && requestHeldWhenAsked && (inventoryMask & book.bit()) != 0);
 	}
 
 	private static int[] computePlayerLeg(RouteService.Snapshot snapshot, int node)
@@ -668,9 +699,8 @@ public class FastArceuusLibraryPlugin extends Plugin
 		{
 			return new int[0];
 		}
-		Plan.Stop first = snapshot.getPlan().getStops().get(0);
-		DistanceField field = RouteService.fieldFor(snapshot.getGraph(), first);
-		return RouteService.walkedPath(snapshot.getGraph(), field, node, first);
+		List<Plan.Stop> first = snapshot.getPlan().getStops().subList(0, 1);
+		return Planner.walk(snapshot.getGraph(), node, first, snapshot.getCustomerNodes()).get(0);
 	}
 
 	/** Nav graph node for a world point, or -1 outside the library region. */

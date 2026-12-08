@@ -28,6 +28,15 @@ public final class LibraryGraph
 		}
 	};
 	private final DistanceField[] customerFields = new DistanceField[Customer.COUNT];
+	/** Fields toward customers where they were last seen, by the tile they stood on (LRU). */
+	private final Map<Integer, DistanceField> aroundFields = new LinkedHashMap<Integer, DistanceField>(16, 0.75f, true)
+	{
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<Integer, DistanceField> eldest)
+		{
+			return size() > 8;
+		}
+	};
 
 	public LibraryGraph(NavGraph nav)
 	{
@@ -85,6 +94,17 @@ public final class LibraryGraph
 			customerFields[customer] = nav.distancesTo(customerTiles[customer]);
 		}
 		return customerFields[customer];
+	}
+
+	/** Tiles from which a customer standing on {@code node} can be spoken to. */
+	public int[] tilesAround(int node)
+	{
+		return adjacentTiles(nav.getGrid(), nav.x(node), nav.y(node), nav.plane(node));
+	}
+
+	public synchronized DistanceField fieldAround(int node)
+	{
+		return aroundFields.computeIfAbsent(node, n -> nav.distancesTo(tilesAround(n)));
 	}
 
 	/**

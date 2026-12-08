@@ -118,6 +118,80 @@ public class PlannerTest
 	}
 
 	@Test
+	public void routeAndFollowUpHoldUntilTheHandIn()
+	{
+		// Walking the route as drawn changes neither the stops nor the follow-up, and the plan after the
+		// hand-in is the follow-up, with customers on their spawn point or seen elsewhere.
+		Planner planner = new Planner(graph, layout, costs, solution);
+		Random rng = new Random(11);
+		for (int i = 0; i < 200; i++)
+		{
+			int c = rng.nextInt(3);
+			int r = rng.nextInt(N);
+			int s = rng.nextInt(1 << N) & ~(1 << r);
+			int[] nodes = i % 2 == 0 ? null : seen(rng);
+			int node = graph.customerTiles((c + 1) % 3)[0];
+			Plan plan = planner.plan(new PlayerState(node, s, c, r, -1, 0, nodes, false));
+			while (true)
+			{
+				Plan.Stop stop = plan.getStops().get(0);
+				int[] path = Planner.walk(graph, node, plan.getStops().subList(0, 1), nodes).get(0);
+				node = path[path.length - 1];
+				if (stop.getType() == Plan.StopType.DELIVER)
+				{
+					break;
+				}
+				s |= stop.getBook().bit();
+				Plan next = planner.plan(new PlayerState(node, s, c, r, -1, 0, nodes, false));
+				assertEquals(plan.getStops().subList(1, plan.getStops().size()), next.getStops());
+				assertEquals(plan.getFollowUp(), next.getFollowUp());
+				plan = next;
+			}
+			Plan after = planner.plan(new PlayerState(node, s & ~(1 << r), -1, -1, c, 0, nodes, false));
+			assertEquals(plan.getFollowUp(), after.getStops());
+		}
+	}
+
+	@Test
+	public void heldRequestIsHandedOverWhereYouStand()
+	{
+		Planner planner = new Planner(graph, layout, costs, solution);
+		Random rng = new Random(13);
+		for (int i = 0; i < 100; i++)
+		{
+			int c = rng.nextInt(3);
+			int r = rng.nextInt(N);
+			int s = rng.nextInt(1 << N) | 1 << r;
+			int[] nodes = seen(rng);
+			int node = graph.tilesAround(nodes[c])[0];
+			Plan plan = planner.plan(new PlayerState(node, s, c, r, -1, 0, nodes, true));
+			assertEquals(1, plan.getStops().size());
+			Plan after = planner.plan(new PlayerState(node, s & ~(1 << r), -1, -1, c, 0, nodes, false));
+			assertEquals(plan.getFollowUp(), after.getStops());
+		}
+	}
+
+	/** A tile each customer might be seen on, within two of their spawn point. */
+	private static int[] seen(Random rng)
+	{
+		int[] nodes = new int[Customer.COUNT];
+		for (int c = 0; c < nodes.length; c++)
+		{
+			Customer customer = Customer.byIndex(c);
+			int x;
+			int y;
+			do
+			{
+				x = customer.getSpawnX() + rng.nextInt(5) - 2;
+				y = customer.getSpawnY() + rng.nextInt(5) - 2;
+			}
+			while (!graph.getNav().getGrid().isWalkable(x, y, 0));
+			nodes[c] = graph.getNav().node(x, y, 0);
+		}
+		return nodes;
+	}
+
+	@Test
 	public void nextCustomerSkipsLastHelped()
 	{
 		Planner planner = new Planner(graph, layout, costs, solution);
