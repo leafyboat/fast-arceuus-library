@@ -30,11 +30,11 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
-/** Turning the plugin off and on against a mocked client, set up like RuneLite's own plugin tests. */
 @RunWith(MockitoJUnitRunner.class)
 public class PluginLifecycleTest
 {
 	private static final int WORLD = 301;
+	private static final WorldPoint NEXT_TO_GRACKLEBONE = new WorldPoint(1627, 3802, 0);
 
 	@Mock
 	@Bind
@@ -78,7 +78,6 @@ public class PluginLifecycleTest
 	@Inject
 	private FastArceuusLibraryPlugin plugin;
 
-	/** Work handed to the client thread, run by {@link #runClientThread()}. */
 	private final List<Runnable> clientThreadQueue = new ArrayList<>();
 
 	@Before
@@ -89,10 +88,10 @@ public class PluginLifecycleTest
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.getWorld()).thenReturn(WORLD);
 		when(client.getLocalPlayer()).thenReturn(player);
-		// Next to Professor Gracklebone, with this world's layout remembered from a minute ago.
-		when(player.getWorldLocation()).thenReturn(new WorldPoint(1627, 3802, 0));
+		when(player.getWorldLocation()).thenReturn(NEXT_TO_GRACKLEBONE);
+		long aMinuteAgo = System.currentTimeMillis() - 60_000;
 		when(configManager.getConfiguration(FastArceuusLibraryConfig.GROUP, "layoutMemory"))
-			.thenReturn(WORLD + ":777:" + (System.currentTimeMillis() - 60_000) + ":0");
+			.thenReturn(WORLD + ":777:" + aMinuteAgo + ":0");
 	}
 
 	@After
@@ -141,7 +140,6 @@ public class PluginLifecycleTest
 		assertNotSame(first, plugin.getRouteService());
 	}
 
-	/** Turns the plugin on while logged in and standing in the library, which starts a solve. */
 	private void startInLibrary()
 	{
 		plugin.startUp();

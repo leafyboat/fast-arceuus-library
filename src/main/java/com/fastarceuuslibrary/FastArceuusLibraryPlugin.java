@@ -202,8 +202,6 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.remove(inventoryOverlay);
 		RouteService stopped = routeService;
 		stopped.shutdown();
-		// RuneLite keeps a disabled plugin, so drop the solved layout and its caches. On the client
-		// thread, after any frame or event still using them there.
 		clientThread.invoke(() ->
 		{
 			if (routeService == stopped)

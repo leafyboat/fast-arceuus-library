@@ -22,12 +22,6 @@ import java.util.Locale;
 import java.util.Random;
 import org.junit.Test;
 
-/**
- * Pins what the plugin decides: the solved policy, the plan and walked paths for a fixed set of player
- * states (with and without a solution), and a guided layout search. Each part is a digest, so any
- * change to a route fails here. When a change is meant to alter routes, update the expected line and
- * say why in the pull request.
- */
 public class BehaviourTest
 {
 	private static final int STATES = 300;
@@ -59,8 +53,6 @@ public class BehaviourTest
 		Layout layout = Layout.byId(layoutId);
 		RouteCosts costs = RouteCosts.build(graph, layout, Timing.SEARCH);
 		Solution solution = new PolicySolver(new TripTable(costs), 1e-3, () -> false).solve();
-		// The search in between visits other bookcases, so the second set of plans also runs after
-		// distance fields have been evicted from the cache and rebuilt.
 		String actual = String.format(Locale.ROOT, "gain %.6f policy %s plans %s search %s heuristic %s",
 			solution.getGain(),
 			policy(solution),
@@ -83,7 +75,6 @@ public class BehaviourTest
 		return digest(sb);
 	}
 
-	/** Plans and walked paths for the same seeded player states every run. */
 	private static String plans(LibraryGraph graph, Layout layout, RouteCosts costs, Solution solution)
 	{
 		Planner planner = new Planner(graph, layout, costs, solution);
@@ -116,7 +107,6 @@ public class BehaviourTest
 			.append(' ').append(stop.getCustomer() == null ? -1 : stop.getCustomer().ordinal());
 	}
 
-	/** Searches where the search guide says until the layout is known, starting next to Gracklebone. */
 	private static String search(LibraryGraph graph, Layout layout)
 	{
 		LayoutTracker tracker = new LayoutTracker();
@@ -141,10 +131,6 @@ public class BehaviourTest
 		return digest(sb);
 	}
 
-	/**
-	 * A player somewhere in the library (or outside it), holding a typical set of books (the policy
-	 * holds about 11), in each request situation, with customers on or next to their spawn tile.
-	 */
 	private static PlayerState randomState(Random rnd, LibraryGraph graph)
 	{
 		int node;
@@ -177,8 +163,8 @@ public class BehaviourTest
 			case 0:
 				return new PlayerState(node, inventory, -1, -1, c, 0, customers, false);
 			case 1:
-				// Some customer may hold a request we haven't seen.
-				return new PlayerState(node, inventory, -1, -1, c, 1 << rnd.nextInt(Customer.COUNT), customers, false);
+				int unseenRequests = 1 << rnd.nextInt(Customer.COUNT);
+				return new PlayerState(node, inventory, -1, -1, c, unseenRequests, customers, false);
 			default:
 				int book = rnd.nextInt(Book.REQUESTABLE_COUNT);
 				boolean handIn = (inventory & (1 << book)) != 0 && rnd.nextInt(4) == 0;
@@ -186,7 +172,6 @@ public class BehaviourTest
 		}
 	}
 
-	/** First 16 hex digits of the SHA-256 of the text. */
 	private static String digest(CharSequence text)
 	{
 		try
