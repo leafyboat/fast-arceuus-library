@@ -111,10 +111,10 @@ builds at once.
   `git clone https://github.com/leafyboat/fast-arceuus-library-docs.git docs`, and pull it before
   starting work. Commit and push docs changes straight to its `main` (`git -C docs ...`).
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
-- Changes that touch only the README or CLAUDE.md can be pushed straight to `main`. Every
-  other change goes through a pull request: commit on a branch, push it and open a PR into `main`
-  once tests pass. The owner reviews and merges. Never push code to `main` directly, even though the
-  owner's credentials can bypass the pull-request rule. Never commit secrets, logs or `build/`.
+- Every change goes through a pull request, README and CLAUDE.md included: commit on a branch, push
+  it and open a PR into `main`. The owner reviews and merges. Checks enforce the tests (D-026): a
+  project hook runs them before an agent's `git commit`, and `main` takes only commits whose CI `test`
+  run passed, with no bypass. Never commit secrets, logs or `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
-  with a new commit and a new tag. Pull requests are required for anyone but the owner.
+  with a new commit and a new tag.
