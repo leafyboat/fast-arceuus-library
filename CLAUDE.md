@@ -30,6 +30,11 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
   once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
   comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
   Check `git diff --stat <last tag>` before opening a PR.
+- **Behaviour changes are deliberate (D-025).** `core/BehaviourTest` digests the solved policy, plans, paths and
+  a guided search for fixed layouts and player states. A refactor or performance change must pass it
+  untouched. If a change is meant to alter routes, update its expected lines and say in the PR what
+  changed and why. Plugin glue gets mocked-client tests in RuneLite's own style (`PluginLifecycleTest`),
+  not manual in-game checks; check in game only for game facts a mock can't know.
 - **Never operate the game yourself.** No computer-use or screen tools on RuneScape. For in-game checks,
   start `./gradlew run` in the background with its output going to the session scratchpad, tell the
   user what to do in game, and wait for them to say they're done (or for the client to exit).
