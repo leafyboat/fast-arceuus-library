@@ -112,10 +112,9 @@ builds at once.
   starting work. Commit and push docs changes straight to its `main` (`git -C docs ...`).
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
 - Every change goes through a pull request, README and CLAUDE.md included: commit on a branch, push
-  it and open a PR into `main`. The owner reviews and merges. Checks enforce the rules (D-026): `main`
-  takes only commits whose CI `test` run passed, with no bypass, and `.githooks/pre-commit` runs the same
-  checks before a commit (once per clone: `git config core.hooksPath .githooks`). Never commit secrets,
-  logs or `build/`.
+  it and open a PR into `main`. The owner reviews and merges. CI checks gate the merge (D-026): `main` takes
+  only commits whose `test` and `comments` checks passed, with no bypass. Never commit secrets, logs or
+  `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
   with a new commit and a new tag.

@@ -11,13 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 11
-      - if: github.event_name == 'pull_request'
-        run: java src/test/java/com/fastarceuuslibrary/tools/CommentCheck.java HEAD^1
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew test
+  comments:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: No new comments in Java code (D-027)
+        run: |
+          comments() {
+            git diff -U0 HEAD^1 -- '*.java' | grep "^$1[^$1]" | cut -c2- | sed -E 's/"([^"\\]|\\.)*"//g' |
+              grep -E '//|/\*|^[[:space:]]*\*' | sed -E 's/^.*(\/\/|\/\*)/\1/; s/^[[:space:]]+//' | sort
+          }
+          added=$(comm -23 <(comments +) <(comments -))
+          [ -z "$added" ] || { echo "New comments in Java code (D-027):"; echo "$added"; exit 1; }

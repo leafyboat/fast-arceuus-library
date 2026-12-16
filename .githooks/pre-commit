@@ -1,4 +1,0 @@
-#!/bin/sh
-[ -n "$(git status --porcelain -- src build.gradle settings.gradle gradle gradlew)" ] || exit 0
-java src/test/java/com/fastarceuuslibrary/tools/CommentCheck.java HEAD || exit 1
-./gradlew test --console=plain || { echo "Commit blocked: ./gradlew test failed on the working tree." >&2; exit 1; }
