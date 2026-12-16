@@ -28,7 +28,7 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
   shipped code passes 200k tokens, so `src/main` gets no dead code or speculative options. Make the
   smallest code change that works and say each thing
   once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
-  comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
+  new comments in Java code (D-027), no tests for constants, and no rewording merged text just to tighten it.
   Check `git diff --stat <last tag>` before opening a PR.
 - **Never operate the game yourself.** No computer-use or screen tools on RuneScape. For in-game checks,
   start `./gradlew run` in the background with its output going to the session scratchpad, tell the
@@ -111,10 +111,10 @@ builds at once.
   `git clone https://github.com/leafyboat/fast-arceuus-library-docs.git docs`, and pull it before
   starting work. Commit and push docs changes straight to its `main` (`git -C docs ...`).
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
-- Changes that touch only the README or CLAUDE.md can be pushed straight to `main`. Every
-  other change goes through a pull request: commit on a branch, push it and open a PR into `main`
-  once tests pass. The owner reviews and merges. Never push code to `main` directly, even though the
-  owner's credentials can bypass the pull-request rule. Never commit secrets, logs or `build/`.
+- Every change goes through a pull request, README and CLAUDE.md included: commit on a branch, push
+  it and open a PR into `main`. The owner reviews and merges. CI checks gate the merge (D-026): `main` takes
+  only commits whose `test` and `comments` checks passed, with no bypass. Never commit secrets, logs or
+  `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
-  with a new commit and a new tag. Pull requests are required for anyone but the owner.
+  with a new commit and a new tag.
