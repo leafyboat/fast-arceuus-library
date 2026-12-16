@@ -200,7 +200,16 @@ public class FastArceuusLibraryPlugin extends Plugin
 		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(infoOverlay);
 		overlayManager.remove(inventoryOverlay);
-		routeService.shutdown();
+		RouteService stopped = routeService;
+		stopped.shutdown();
+		clientThread.invoke(() ->
+		{
+			if (routeService == stopped)
+			{
+				routeService = null;
+				lastSnapshot = null;
+			}
+		});
 		tracker.reset();
 		lastWorld = -1;
 		loggedOut = true;

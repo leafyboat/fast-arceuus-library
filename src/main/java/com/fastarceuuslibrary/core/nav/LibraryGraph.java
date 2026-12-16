@@ -14,7 +14,7 @@ import java.util.Map;
 public final class LibraryGraph
 {
 	/** Distance fields kept per physical bookcase (LRU); one field is 128 KB. */
-	private static final int MAX_CACHED_SLOTS = 48;
+	private static final int MAX_CACHED_SLOTS = 16;
 
 	private final NavGraph nav;
 	private final int[][] slotTiles = new int[LibraryData.SLOT_COUNT][];
