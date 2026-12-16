@@ -315,7 +315,7 @@ class RouteService
 		return rc;
 	}
 
-	void shutdown()
+	synchronized void shutdown()
 	{
 		solveCancel.set(true);
 		solverExecutor.shutdownNow();
