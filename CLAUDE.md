@@ -28,7 +28,7 @@ layout, and draws the route, plus inventory hints (reward books to read, potion 
   shipped code passes 200k tokens, so `src/main` gets no dead code or speculative options. Make the
   smallest code change that works and say each thing
   once: the decision in `decisions.md`, a player note in the README, a one-line logbook entry. No
-  comments that restate code, no tests for constants, and no rewording merged text just to tighten it.
+  new comments in Java code (D-027), no tests for constants, and no rewording merged text just to tighten it.
   Check `git diff --stat <last tag>` before opening a PR.
 - **Never operate the game yourself.** No computer-use or screen tools on RuneScape. For in-game checks,
   start `./gradlew run` in the background with its output going to the session scratchpad, tell the
@@ -112,9 +112,10 @@ builds at once.
   starting work. Commit and push docs changes straight to its `main` (`git -C docs ...`).
 - Docs are plain, concise prose in British spelling (optimise, licence), with no time estimates.
 - Every change goes through a pull request, README and CLAUDE.md included: commit on a branch, push
-  it and open a PR into `main`. The owner reviews and merges. Checks enforce the tests (D-026): a
-  project hook runs them before an agent's `git commit`, and `main` takes only commits whose CI `test`
-  run passed, with no bypass. Never commit secrets, logs or `build/`.
+  it and open a PR into `main`. The owner reviews and merges. Checks enforce the rules (D-026): `main`
+  takes only commits whose CI `test` run passed, with no bypass, and `.githooks/pre-commit` runs the same
+  checks before a commit (once per clone: `git config core.hooksPath .githooks`). Never commit secrets,
+  logs or `build/`.
 - GitHub rulesets protect the public repo: `main` can't be force-pushed or deleted, and `v*` tags can't
   be moved or deleted, because Plugin Hub builds pin a commit. Never rewrite pushed history; fix forward
   with a new commit and a new tag.
