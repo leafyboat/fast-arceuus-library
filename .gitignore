@@ -14,3 +14,5 @@ nbproject/
 out/
 # Docs live in their own repository, cloned here (see CLAUDE.md)
 /docs/
+# Personal Claude Code settings
+.claude/settings.local.json
